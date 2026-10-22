@@ -71,7 +71,7 @@ export function CoachStrip({ grades }: { grades: Grade[] }) {
   );
 }
 
-export function ReviewModal({ record, onClose }: { record: HandRecord; onClose: () => void }) {
+export function ReviewModal({ record, onClose, onReplay }: { record: HandRecord; onClose: () => void; onReplay?: () => void }) {
   return (
     <div className="modal-back" onMouseDown={onClose}>
       <div className="modal wide" onMouseDown={(e) => e.stopPropagation()}>
@@ -79,6 +79,7 @@ export function ReviewModal({ record, onClose }: { record: HandRecord; onClose: 
         <HandReview record={record} />
         <div className="modal-foot">
           <span className="muted small">Grades use only what you could see: your cards, the board, bets and each player's visible style.</span>
+          {onReplay && <button className="btn ghost" onClick={onReplay}>Replay hand</button>}
           <button className="btn primary" onClick={onClose}>Done</button>
         </div>
       </div>

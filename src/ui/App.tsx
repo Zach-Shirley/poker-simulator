@@ -7,6 +7,8 @@ import { DEFAULT_SETTINGS, loadJSON, saveJSON, type GameSettings, type Preferenc
 import { ActionBar } from './ActionBar';
 import { CoachStrip, ReviewModal } from './Coach';
 import { Trainer } from './Trainer';
+import { Replayer } from './Replayer';
+import type { HandRecord } from '../host/history';
 import { SidePanel } from './SidePanel';
 import { Table, ordinal } from './Table';
 import { GlossaryProvider, HelpQ, Term } from './Term';
@@ -128,12 +130,15 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
   const [showSettings, setShowSettings] = useState(false);
   const [showTrainer, setShowTrainer] = useState(false);
   const [review, setReview] = useState(false);
+  const [replay, setReplay] = useState<HandRecord | null>(null);
+  const openReplay = (r: HandRecord) => { table.holdAutoDeal(); setReview(false); setReplay(r); };
   useSounds(snap);
   useEffect(() => setSoundEnabled(snap.prefs.sound), [snap.prefs.sound]);
 
   // N / Enter deals the next hand when it's over.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('.trainer-back, .modal-back')) return;
       if (snap.status === 'hand-over' && (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !(e.target instanceof HTMLInputElement)))) table.nextHand();
     };
     window.addEventListener('keydown', onKey);
@@ -172,22 +177,23 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
               {heroTurn ? (
                 <ActionBar view={view!} onAct={(a) => table.act(a)} />
               ) : (
-                <StatusBar snap={snap} table={table} onRestart={onRestart} onReview={() => { table.holdAutoDeal(); setReview(true); }} />
+                <StatusBar snap={snap} table={table} onRestart={onRestart} onReview={() => { table.holdAutoDeal(); setReview(true); }} onReplay={() => snap.lastRecord && openReplay(snap.lastRecord)} />
               )}
             </div>
           </div>
         </section>
-        <SidePanel snap={snap} onReview={() => table.holdAutoDeal()} />
+        <SidePanel snap={snap} onReview={() => table.holdAutoDeal()} onReplay={openReplay} />
       </main>
 
-      {review && snap.lastRecord && <ReviewModal record={snap.lastRecord} onClose={() => setReview(false)} />}
+      {review && snap.lastRecord && <ReviewModal record={snap.lastRecord} onClose={() => setReview(false)} onReplay={() => openReplay(snap.lastRecord!)} />}
+      {replay && <Replayer record={replay} prefs={snap.prefs} onClose={() => setReplay(null)} />}
       {showTrainer && <Trainer onClose={() => setShowTrainer(false)} fourColor={snap.prefs.fourColor} />}
       {showSettings && <SettingsModal prefs={snap.prefs} onChange={(p) => table.setPrefs(p)} onClose={() => setShowSettings(false)} />}
     </div>
   );
 }
 
-function StatusBar({ snap, table, onRestart, onReview }: { snap: Snapshot; table: LocalTable; onRestart: () => void; onReview: () => void }) {
+function StatusBar({ snap, table, onRestart, onReview, onReplay }: { snap: Snapshot; table: LocalTable; onRestart: () => void; onReview: () => void; onReplay: () => void }) {
   const [, force] = useState(0);
   useEffect(() => {
     if (!snap.autoDealAt) return;
@@ -198,10 +204,15 @@ function StatusBar({ snap, table, onRestart, onReview }: { snap: Snapshot; table
   const heroIn = view?.players.find((p) => p.id === HERO_ID);
   const decisions = snap.lastRecord?.decisions ?? [];
   const mistakes = decisions.filter((d) => d.verdict === 'mistake' || d.verdict === 'minor').length;
-  const reviewBtn = snap.prefs.coach !== 'off' && decisions.length > 0 && (
-    <button className={`btn ghost ${mistakes ? 'warn' : ''}`} onClick={onReview}>
-      Review hand{mistakes ? ` · ${mistakes} to fix` : ' · all good'}
-    </button>
+  const reviewBtn = (
+    <>
+      {snap.lastRecord && <button className="btn ghost" onClick={onReplay}>Replay</button>}
+      {snap.prefs.coach !== 'off' && decisions.length > 0 && (
+        <button className={`btn ghost ${mistakes ? 'warn' : ''}`} onClick={onReview}>
+          Review hand{mistakes ? ` · ${mistakes} to fix` : ' · all good'}
+        </button>
+      )}
+    </>
   );
 
   if (snap.status === 'need-rebuy') {

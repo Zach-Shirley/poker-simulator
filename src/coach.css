@@ -102,3 +102,27 @@
 @media (max-width: 860px) {
   .drill-main, .charts { grid-template-columns: 1fr; }
 }
+
+/* Hand replayer */
+.replayer { width: min(1320px, 100%); }
+.replayer .trainer-head { gap: 14px; }
+.rp-main { display: grid; grid-template-columns: 1fr 300px; gap: 18px; min-height: 0; }
+.rp-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rp-table { height: min(56vh, 520px); display: flex; }
+.rp-table .table-wrap { min-height: 0; margin: 30px 60px 44px; }
+.rp-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-controls .icon-btn { font-size: 14px; min-width: 40px; }
+.rp-play { min-width: 90px; padding: 8px 14px; }
+.rp-toggle { padding: 0 0 0 10px; font-size: 13px; }
+.rp-note { min-height: 70px; }
+.rp-did { font-weight: 700; margin-bottom: 6px; }
+.rp-did .good { color: var(--good); }
+.rp-quiz { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 12px; background: rgba(240, 195, 106, 0.08); }
+.rp-quiz-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp-log { display: flex; flex-direction: column; gap: 2px; max-height: min(78vh, 760px); overflow: auto; font-size: 13px; }
+.rp-log .log-line { text-align: left; background: none; border: none; border-radius: 6px; padding: 3px 6px; }
+.rp-log .log-line:hover { background: rgba(255, 255, 255, 0.05); }
+.rp-log .log-line.future { opacity: 0.35; }
+.rp-log .log-line.current { background: rgba(240, 195, 106, 0.14); outline: 1px solid rgba(240, 195, 106, 0.4); }
+.h-replay { float: right; padding: 3px 10px; font-size: 12px; }
+@media (max-width: 960px) { .rp-main { grid-template-columns: 1fr; } }

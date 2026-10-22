@@ -4,7 +4,7 @@ No-Limit Texas Hold'em in the browser against bots, with a built-in coach that g
 
 **Play:** https://poker-simulator-alpha.vercel.app
 
-**Status:** Playable and in active use (October 2026). The full game, coach and preflop trainer are done. Next possible steps are training scenarios and smarter, range-aware bots. Desktop browser is the target.
+**Status:** Playable and in active use (October 2026). The full game, coach, preflop trainer and hand replayer are done. The direction from here is a proper poker-learning app: lessons, postflop scenarios, smarter range-aware bots. Desktop browser is the target.
 
 ![The table at showdown, with the coach note and equity hint](docs/table.jpg)
 
@@ -21,6 +21,7 @@ No-Limit Texas Hold'em in the browser against bots, with a built-in coach that g
   - Preflop against standard-style starting-hand charts for your seat and the action in front of you.
   - After the flop by your equity against each opponent's *likely range*, estimated from their seat, their visible play style and every bet, call and check they made, compared with the pot odds you were getting. It shows the range breakdown (two pair or better / one pair / draws / nothing) and why.
 - **Preflop trainer**: rapid-fire spots (open, facing a raise, facing a 3-bet, limpers) for 6 seats, 9 seats or heads-up, graded instantly with the 13×13 range chart, plus a chart browser.
+- **Hand replayer**: step through any past hand on the table (forward, back, autoplay, or click any line of the action log), with the coach's grade shown at each of your decisions. An optional quiz mode pauses before each of your decisions, asks what you'd do, then shows what you did and the coach's verdict.
 - **Leak report** in Stats (VPIP, PFR, aggression, showdown rates, river calls, most common coach mistakes) and **history export** to a JSON file.
 - **Hand history** for the last 150 hands, **stats** (VPIP, PFR, showdown win rate, cash net and more), an optional **equity hint**, a training option that reveals bot cards in history, a four-color deck, crimson or green felt, sounds and speed settings. All of it is saved in your browser.
 
@@ -78,12 +79,14 @@ Deployment: Vercel builds and deploys every push to `main` (Vite preset, output 
 
 ## Verification
 
-Automated: 92 vitest tests, all passing. They cover:
+Automated: 94 vitest tests, all passing. They cover:
 
 - **Deck**: uniformity (chi-square over card positions) and no duplicates.
 - **Evaluator**: every hand category, kicker edge cases, and agreement with a brute-force reference over 30,000 random hands.
 - **Rules**: betting order for 6-handed, 4-handed and heads-up play, min-raises, short all-ins that do and don't reopen betting, side pots, uncalled bets, split pots with odd chips, short blinds, antes and showdown order.
 - **Simulation**: 10,000 hands of random legal play checking chip conservation and card uniqueness, plus 1,500 bot-vs-bot hands that must make only legal moves.
+- **Replay**: 2,000 random hands rebuilt step by step. Chips add up at every step, final stacks match, opponents' hidden cards never appear, and every one of your decisions gets a step.
+- **Chips**: every amount splits into the fewest casino chips and adds up exactly.
 - **Coach**: range notation, chart consistency (tighter positions are subsets of looser ones), spot detection, preflop grading, range narrowing, equity against ranges, and drill generation.
 - **Host**: button movement, sit-and-go completion with unique finishing places, and heads-up.
 

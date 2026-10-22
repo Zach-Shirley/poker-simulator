@@ -48,6 +48,8 @@ export function ActionBar({ view, onAct }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement && e.target.type === 'number' && e.key !== 'Enter') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Overlays (trainer, replayer, settings) own the keyboard while open.
+      if (document.querySelector('.trainer-back, .modal-back')) return;
       const k = e.key.toLowerCase();
       if (k === 'f' && la.canFold) onAct({ type: 'fold' });
       else if (k === 'c' || k === 'k' || k === ' ') { e.preventDefault(); callOrCheck(); }

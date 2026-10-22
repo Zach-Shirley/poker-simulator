@@ -10,7 +10,7 @@ import { chips, describeEvents } from './format';
 
 type Tab = 'log' | 'history' | 'stats' | 'glossary';
 
-export function SidePanel({ snap, onReview }: { snap: Snapshot; onReview: () => void }) {
+export function SidePanel({ snap, onReview, onReplay }: { snap: Snapshot; onReview: () => void; onReplay: (r: HandRecord) => void }) {
   const [tab, setTab] = useState<Tab>('log');
   return (
     <aside className="side">
@@ -30,7 +30,7 @@ export function SidePanel({ snap, onReview }: { snap: Snapshot; onReview: () => 
       </nav>
       <div className="side-body">
         {tab === 'log' && <HandLog snap={snap} />}
-        {tab === 'history' && <History history={snap.history} fourColor={snap.prefs.fourColor} />}
+        {tab === 'history' && <History history={snap.history} fourColor={snap.prefs.fourColor} onReplay={onReplay} />}
         {tab === 'stats' && <StatsView stats={snap.stats} history={snap.history} />}
         {tab === 'glossary' && <GlossaryList />}
       </div>
@@ -60,7 +60,7 @@ function HandLog({ snap }: { snap: Snapshot }) {
   );
 }
 
-function History({ history, fourColor }: { history: HandRecord[]; fourColor: boolean }) {
+function History({ history, fourColor, onReplay }: { history: HandRecord[]; fourColor: boolean; onReplay: (r: HandRecord) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!history.length) return <p className="muted">Finished hands show up here (last 150 are kept in this browser).</p>;
   return (
@@ -81,7 +81,7 @@ function History({ history, fourColor }: { history: HandRecord[]; fourColor: boo
                 {chips(h.heroNet)}
               </span>
             </button>
-            {isOpen && <HandDetail h={h} fourColor={fourColor} />}
+            {isOpen && <HandDetail h={h} fourColor={fourColor} onReplay={() => onReplay(h)} />}
           </div>
         );
       })}
@@ -89,13 +89,14 @@ function History({ history, fourColor }: { history: HandRecord[]; fourColor: boo
   );
 }
 
-function HandDetail({ h, fourColor }: { h: HandRecord; fourColor: boolean }) {
+function HandDetail({ h, fourColor, onReplay }: { h: HandRecord; fourColor: boolean; onReplay: () => void }) {
   const name = (id: string) => (id === HERO_ID ? 'You' : h.players.find((p) => p.id === id)?.name ?? id);
   const lines = describeEvents(h.events, name);
   return (
     <div className="h-detail">
       <div className="h-meta">
         {new Date(h.time).toLocaleString()} · {h.mode === 'cash' ? 'Cash' : 'Sit-and-go'} · {chips(h.smallBlind)}/{chips(h.bigBlind)}
+        <button className="btn ghost h-replay" onClick={onReplay}>▶ Replay</button>
       </div>
       <div className="h-board">
         Board:{' '}
