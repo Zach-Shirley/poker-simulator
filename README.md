@@ -1,8 +1,16 @@
 # Poker Simulator
 
-No-Limit Texas Hold'em in the browser against bots, built as a single-player practice table. Play chips only: no real money, no accounts, no server.
+No-Limit Texas Hold'em in the browser against bots, with a built-in coach that grades your decisions. It's a single-player practice table that uses play chips only: no real money, no accounts and no server.
 
 **Play:** https://poker-simulator-alpha.vercel.app
+
+**Status:** Playable and in active use (October 2026). The full game, coach and preflop trainer are done. Next possible steps are training scenarios and smarter, range-aware bots. Desktop browser is the target.
+
+![The table at showdown, with the coach note and equity hint](docs/table.jpg)
+
+![The preflop trainer grading a call, with the 13×13 range chart](docs/trainer.jpg)
+
+## Features
 
 - **Cash game**: fixed blinds, 2 to 9 seats, rebuy when you bust.
 - **Sit-and-go**: everyone starts equal, blinds rise every few hands, last player standing wins.
@@ -57,7 +65,7 @@ The engine (`src/engine/`) follows standard No-Limit Hold'em rules:
   - `leaks.ts` computes the leak report.
 - `src/ui/`: React components. The UI only ever reads your `TableView`.
 
-## Development
+## Running it locally
 
 ```bash
 npm install
@@ -66,7 +74,11 @@ npm test        # vitest
 npm run build
 ```
 
-The test suite covers:
+Deployment: Vercel builds and deploys every push to `main` (Vite preset, output in `dist`). For a manual deploy, run `vercel --prod` from the project folder.
+
+## Verification
+
+Automated: 92 vitest tests, all passing. They cover:
 
 - **Deck**: uniformity (chi-square over card positions) and no duplicates.
 - **Evaluator**: every hand category, kicker edge cases, and agreement with a brute-force reference over 30,000 random hands.
@@ -75,7 +87,25 @@ The test suite covers:
 - **Coach**: range notation, chart consistency (tighter positions are subsets of looser ones), spot detection, preflop grading, range narrowing, equity against ranges, and drill generation.
 - **Host**: button movement, sit-and-go completion with unique finishing places, and heads-up.
 
-## Limits
+The rules engine is the most heavily tested part, because a poker game is only worth playing if the rules are exactly right.
+
+Checked by hand in the browser:
+- Full hands in cash and sit-and-go modes.
+- Showdown display with the best five cards highlighted.
+- The glossary pop-ups and keyboard shortcuts.
+- Raise-slider rounding, settings, hand history, the leak report, the trainer and chart browser, and coach notes and hand reviews.
+- The live Vercel build.
+
+Zach played two sessions before the coach existed, and has used the trainer since.
+
+Not tested:
+- Phones and touch screens.
+- Browsers other than Chromium.
+- Sound on real speakers.
+- Long sessions of more than a few hundred hands.
+- Whether the coach's postflop grades match strong human judgement across many spots. Only a small number were checked by eye.
+
+## Known limitations
 
 - Everything runs in your browser. Someone opening developer tools could read the deck in memory. That's fine for a single-player trainer, and it would move to a server for real multiplayer.
 - Bots are solid heuristics, not solvers. Their equity is estimated against random hands, so they don't model ranges, and strong players will find leaks.
@@ -86,6 +116,31 @@ The test suite covers:
 - If you refresh mid-hand, that hand is lost and the table resumes from the last finished hand.
 - Desktop is the target. The layout works on narrow screens but isn't tuned for phones.
 
-## Credits
+## Story
 
-Directed by Zach Shirley. Designed and coded with heavy AI assistance (Claude), including the rules engine, bots, UI and tests. Verified with the automated test suite and by playing hands in the browser.
+Zach wanted a plain, rules-correct poker game he could play on his computer, with a real 52-card deck, standard chips and the full rulebook. He had mostly played informally with family, so he also asked for every term to be explained in place.
+
+After his first session he shared his stats: 89% of hands played, 11% raised, and 0 of 11 showdowns won. That's the classic beginner "calling station" pattern. His goal shifted from just playing to getting genuinely good at poker. That's why the project grew a coach, a preflop trainer and a leak report built around exactly those leaks. He played a second session soon after and finished well up.
+
+## AI assistance and Zach's role
+
+Built with heavy AI assistance. Claude (Anthropic's coding agent) wrote the code, tests, charts and this README, and ran the browser checks.
+
+Zach directed the project:
+- Chose the scope and defaults (No-Limit Hold'em, 6 seats against bots, cash and sit-and-go, the dark crimson look).
+- Asked for the "?" term definitions, the best-five-card showdown display, and an engine that could later become multiplayer.
+- Set the coaching direction after reviewing his own stats.
+- Asked for raise amounts rounded to tidy numbers.
+- Caught that the A5s re-raise looked wrong in the charts, which led to bluff hands being marked and explained.
+- Playtests and decides what comes next.
+
+## Attribution
+
+- **Font:** [Inter](https://fonts.google.com/specimen/Inter), loaded from Google Fonts under the SIL Open Font License.
+- **Sounds:** synthesized in the browser with the Web Audio API. There are no audio files.
+- **Other assets:** none. Cards and chips are drawn with CSS.
+- **Rules references:** standard No-Limit Hold'em rules, including the Poker TDA re-opening rule for short all-ins. Preflop charts are simplified versions of common published opening ranges, written for teaching.
+
+## License
+
+No license. All rights reserved; source is public to read.
