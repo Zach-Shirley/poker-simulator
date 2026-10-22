@@ -256,14 +256,29 @@ kbd {
   position: absolute; right: -16px; bottom: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
   background: #fff; color: #111; font-weight: 900; font-size: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); z-index: 3;
 }
-.bet {
-  position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px;
-  background: rgba(0, 0, 0, 0.45); padding: 3px 10px 3px 4px; border-radius: 999px; animation: pop 0.2s ease-out; z-index: 1;
+.bet { position: absolute; transform: translate(-50%, -50%); z-index: 1; animation: betIn 0.22s ease-out; }
+@keyframes betIn { from { opacity: 0; transform: translate(-50%, -30%) scale(0.85); } }
+.win-chips { animation: chipsToWinner 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) 0.25s backwards; z-index: 4; }
+@keyframes chipsToWinner { from { left: var(--from-x); top: var(--from-y); opacity: 0.6; } }
+
+/* Chip stacks */
+.chipstack { --chip: 24px; --step: 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: auto; }
+.chipstack.md { --chip: 28px; --step: 4.5px; }
+.chip-cols { display: flex; gap: 2px; align-items: flex-end; }
+.chip-col { position: relative; width: var(--chip); }
+.chip {
+  position: absolute; left: 0; width: var(--chip); height: var(--chip); border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--face) 0 36%, var(--stripe) 37% 41%, var(--face) 42% 62%, transparent 63%),
+    conic-gradient(var(--stripe) 0 7%, var(--face) 7% 18%, var(--stripe) 18% 25%, var(--face) 25% 43%, var(--stripe) 43% 50%, var(--face) 50% 68%, var(--stripe) 68% 75%, var(--face) 75% 93%, var(--stripe) 93%);
+  box-shadow: 0 1.5px 0 var(--edge), 0 2px 3px rgba(0, 0, 0, 0.45);
 }
-.chip-stack {
-  width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, var(--accent) 31% 60%, #fff 61% 68%, var(--accent) 69%);
-  box-shadow: 0 2px 0 #7a0f1d, 0 4px 0 #fff, 0 5px 0 #7a0f1d;
+.chip-label {
+  font-size: 11.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.55);
+  color: var(--text); white-space: nowrap; line-height: 1.4;
 }
+.win-chips .chip-label { color: var(--gold); }
+.pot-chips { animation: pop 0.25s ease-out; }
 
 /* Controls */
 .action-bar, .status-bar, .hint {

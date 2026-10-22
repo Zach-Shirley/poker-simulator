@@ -5,6 +5,7 @@ import type { PlayerView } from '../engine/view';
 import type { Snapshot, TablePlayer } from '../host/table';
 import { HERO_ID } from '../host/table';
 import { Card } from './Card';
+import { ChipStack } from './Chips';
 import { Term } from './Term';
 import { chips, seatLabels } from './format';
 
@@ -88,6 +89,7 @@ export function Table({ snap }: Props) {
               );
             })}
           </div>
+          {view && !complete && view.collectedPot > 0 && <ChipStack amount={view.collectedPot} size="md" label={false} className="pot-chips" key={`pot-${view.street}`} />}
           {view && (
             <div className="pot">
               Pot <b>{chips(complete ? results.reduce((a, r) => a + r.amount, 0) : view.pot)}</b>
@@ -159,10 +161,16 @@ export function Table({ snap }: Props) {
               )}
             </div>
             {p && p.committed > 0 && !complete && (
-              <div className="bet" style={{ left: `${g.bx}%`, top: `${g.by}%` }} key={`${view!.street}-${p.committed}`}>
-                <span className="chip-stack" />
-                {chips(p.committed)}
-              </div>
+              <ChipStack amount={p.committed} className="bet" style={{ left: `${g.bx}%`, top: `${g.by}%` }} key={`${view!.street}-${p.committed}`} />
+            )}
+            {won && (winnings[tp.id] ?? 0) > 0 && (
+              // The pot slides from the middle to each winner.
+              <ChipStack
+                amount={winnings[tp.id]}
+                className="bet win-chips"
+                style={{ left: `${g.bx}%`, top: `${g.by}%`, '--from-x': '50%', '--from-y': '50%' } as React.CSSProperties}
+                key={`win-${view!.handNumber}`}
+              />
             )}
           </div>
         );
