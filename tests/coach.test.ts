@@ -88,6 +88,14 @@ describe('preflop spots and grading', () => {
     expect(advise(sp, 'KJo').rec).toBe('fold');
     expect(advise(sp, 'QQ').rec).toBe('raise');
     expect(advise(sp, '88').rec).toBe('call');
+    // A5s is a bluff 3-bet: raising is the chart play, folding is also fine.
+    const a5 = advise(sp, 'A5s');
+    expect(a5.rec).toBe('raise');
+    expect(a5.borderline).toBe(true);
+    expect(a5.chart.bluff?.has('A5s')).toBe(true);
+    expect(gradePreflop(sp, parseCards('As 5s'), 'fold', 30).verdict).toBe('ok');
+    expect(gradePreflop(sp, parseCards('As 5s'), 'raise', 30).verdict).toBe('good');
+    expect(advise(sp, 'A8s').rec).toBe('fold');
   });
   it('big blind defends wider against a button raise', () => {
     let s = start([1000, 1000, 1000, 1000, 1000, 1000], 0);

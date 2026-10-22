@@ -138,13 +138,13 @@ export function LeakReport({ history }: { history: HandRecord[] }) {
 }
 
 /** The 13×13 starting-hand chart. */
-export function RangeGrid({ raise, call, highlight, legend }: { raise: Set<HandClass>; call: Set<HandClass>; highlight?: HandClass; legend?: ReactNode }) {
+export function RangeGrid({ raise, call, bluff, highlight, legend }: { raise: Set<HandClass>; call: Set<HandClass>; bluff?: Set<HandClass>; highlight?: HandClass; legend?: ReactNode }) {
   return (
     <div className="range-wrap">
       <div className="range-grid">
         {Array.from({ length: 169 }, (_, i) => {
           const h = classAt(Math.floor(i / 13), i % 13);
-          const cls = raise.has(h) ? 'r-raise' : call.has(h) ? 'r-call' : 'r-fold';
+          const cls = bluff?.has(h) ? 'r-bluff' : raise.has(h) ? 'r-raise' : call.has(h) ? 'r-call' : 'r-fold';
           return (
             <div key={h} className={`rg-cell ${cls} ${h === highlight ? 'hl' : ''}`}>
               {h}
@@ -154,6 +154,7 @@ export function RangeGrid({ raise, call, highlight, legend }: { raise: Set<HandC
       </div>
       <div className="range-legend">
         <span><i className="sw r-raise" /> Raise {pct(rangePercent(raise))}</span>
+        {bluff && bluff.size > 0 && <span><i className="sw r-bluff" /> Bluff raise (or fold)</span>}
         {call.size > 0 && <span><i className="sw r-call" /> Call {pct(rangePercent(call))}</span>}
         <span><i className="sw r-fold" /> Fold</span>
         {legend}

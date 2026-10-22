@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DRILL_HERO, makeDrill, type Drill } from '../coach/drill';
 import { classOf } from '../coach/hands';
-import { advise, BB_VS_LIMP, gradePreflop, range, RFI, VS_3BET, VS_OPEN, type Grade } from '../coach/preflop';
+import { advise, BB_VS_LIMP, bluffsIn, gradePreflop, range, RFI, VS_3BET, VS_OPEN, type Grade } from '../coach/preflop';
 import { loadJSON, saveJSON } from '../host/settings';
 import { Card } from './Card';
 import { GradeCard, RangeGrid } from './Coach';
@@ -161,7 +161,7 @@ function DrillView({ fourColor }: { fourColor: boolean }) {
           {grade ? (
             <>
               <div className="chart-title">{advice.chart.title}</div>
-              <RangeGrid raise={advice.chart.raise} call={advice.chart.call} highlight={h} />
+              <RangeGrid raise={advice.chart.raise} call={advice.chart.call} bluff={advice.chart.bluff ?? (spot.kind === 'vs-open' || spot.kind === 'vs-3bet' ? bluffsIn(advice.chart.raise) : undefined)} highlight={h} />
             </>
           ) : (
             <div className="chart-hidden muted">The chart for this spot appears after you answer.</div>
@@ -219,12 +219,15 @@ function Charts() {
           </div>
         ))}
         <p className="muted small">
+          Striped cells are bluff re-raises: small suited aces block the opponent's best hands and can still make straights or the nut flush. Mixing them with folds is fine.
+        </p>
+        <p className="muted small">
           Simplified charts for 100 big blinds, written for learning, not solver output. With 15 big blinds or less the coach switches to shove-or-fold.
         </p>
       </div>
       <div className="chart-view">
         <div className="chart-title">{sel.label}</div>
-        <RangeGrid raise={range(sel.raise)} call={sel.call ? range(sel.call) : new Set()} legend={sel.note ? <span className="muted">{sel.note}</span> : undefined} />
+        <RangeGrid raise={range(sel.raise)} call={sel.call ? range(sel.call) : new Set()} bluff={sel.call ? bluffsIn(range(sel.raise)) : undefined} legend={sel.note ? <span className="muted">{sel.note}</span> : undefined} />
         <p className="muted small">Top-right triangle: suited hands. Bottom-left: offsuit. Diagonal: pairs.</p>
       </div>
     </div>

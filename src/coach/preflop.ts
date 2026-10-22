@@ -40,6 +40,16 @@ export const VS_OPEN = {
   },
 };
 
+/**
+ * Re-raise bluffs. Small suited aces are the classic choice: the ace means the
+ * opponent is less likely to hold AA or AK, and the hand can still make a
+ * wheel straight or the nut flush when called. Hands like A9s-A6s look
+ * stronger but are usually beaten by the raiser's better aces (AJ, AQ, AK), so
+ * they make poor calls and poor bluffs. Real strategies mix these: bluff some
+ * of the time, fold the rest. The coach treats either choice as fine.
+ */
+export const BLUFF_HANDS = 'A5s, A4s';
+
 /** You opened and got re-raised. */
 export const VS_3BET = { raise: 'QQ+, AKs, AKo, A5s', call: 'JJ-88, AQs, AJs, ATs, KQs, KJs, QJs, JTs, T9s, AQo' };
 /** Re-raise in front of you, you had not opened (cold). */
@@ -140,13 +150,22 @@ export function preflopSpot(view: TableView, heroId: string): PreflopSpot {
   };
 }
 
+/** Bluff hands inside a raising range. */
+export function bluffsIn(raise: Set<HandClass>): Set<HandClass> {
+  return new Set([...range(BLUFF_HANDS)].filter((h) => raise.has(h)));
+}
+
+function bluffReason(h: HandClass): string {
+  return `${className(h)} is a standard re-raise bluff, not a value hand. Your ace makes it less likely they hold AA or AK, and if they call you can still make a wheel straight or the nut flush. Bigger suited aces like A9s-A6s look better but are usually dominated by the raiser's AJ, AQ and AK, so they just fold. Good players bluff with this hand some of the time and fold it the rest, so either choice is fine.`;
+}
+
 const rfiKey = (s: PreflopSpot) => (s.headsUp ? 'hu' : s.isSB ? 'sb' : s.behind >= 7 ? 'b7' : `b${Math.max(2, s.behind)}`);
 const shortKey = (s: PreflopSpot) => (s.isSB || s.headsUp ? 'sb' : s.behind >= 6 ? 'b7' : s.behind >= 4 ? 'b5' : s.behind === 3 ? 'b3' : 'b2');
 
 export interface PreflopAdvice {
   rec: Rec;
   /** Ranges that define the answer, for drawing the chart. */
-  chart: { raise: Set<HandClass>; call: Set<HandClass>; title: string };
+  chart: { raise: Set<HandClass>; call: Set<HandClass>; title: string; bluff?: Set<HandClass> };
   /** Hands right at the edge: either choice is fine. */
   borderline: boolean;
   reason: string;
@@ -211,6 +230,8 @@ export function advise(spot: PreflopSpot, h: HandClass): PreflopAdvice {
       const call = range(set.call);
       const p = pick(raise, call, `Facing a raise from ${spot.openerPos}${spot.isBB ? ' (in the big blind)' : ''}`);
       const who = spot.openerEarly ? 'an early-position raise (a strong range)' : `a ${spot.openerPos} raise (a wide range)`;
+      const bluffs = bluffsIn(raise);
+      if (bluffs.has(h)) return { ...p, chart: { ...p.chart, bluff: bluffs }, borderline: true, reason: bluffReason(h) };
       return {
         ...p,
         borderline: false,
@@ -223,6 +244,8 @@ export function advise(spot: PreflopSpot, h: HandClass): PreflopAdvice {
     }
     case 'vs-3bet': {
       const p = pick(range(VS_3BET.raise), range(VS_3BET.call), 'You opened and got re-raised (3-bet)');
+      const bluffs = bluffsIn(p.chart.raise);
+      if (bluffs.has(h)) return { ...p, chart: { ...p.chart, bluff: bluffs }, borderline: true, reason: bluffReason(h) };
       return { ...p, borderline: false, reason: p.rec === 'raise' ? `${className(h)} is strong enough to 4-bet.` : p.rec === 'call' ? `${className(h)} is good enough to call the re-raise.` : `Fold ${className(h)}: a re-raise usually means a strong hand, and you're in bad shape.` };
     }
     case 'cold-3bet': {
