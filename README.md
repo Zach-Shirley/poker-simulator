@@ -2,6 +2,8 @@
 
 No-Limit Texas Hold'em in the browser against bots, built as a single-player practice table. Play chips only: no real money, no accounts, no server.
 
+**Play:** https://poker-simulator-alpha.vercel.app
+
 - **Cash game**: fixed blinds, 2 to 9 seats, rebuy when you bust.
 - **Sit-and-go**: everyone starts equal, blinds rise every few hands, last player standing wins.
 - **Bots** with six play styles (tight-aggressive, loose-aggressive, tight-passive, calling station, balanced, maniac) and three difficulty levels.
