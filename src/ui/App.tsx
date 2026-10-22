@@ -1,0 +1,337 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { Card as CardT } from '../engine/cards';
+import { describeHand, evaluate } from '../engine/evaluator';
+import { estimateEquity } from '../bots/equity';
+import { HERO_ID, LocalTable, hasSavedSession, type Snapshot } from '../host/table';
+import { DEFAULT_SETTINGS, loadJSON, saveJSON, type GameSettings, type Preferences } from '../host/settings';
+import { ActionBar } from './ActionBar';
+import { SidePanel } from './SidePanel';
+import { Table, ordinal } from './Table';
+import { GlossaryProvider, HelpQ, Term } from './Term';
+import { chips } from './format';
+import { setSoundEnabled, sfx } from './sound';
+
+const SETTINGS_KEY = 'poker.settings.v1';
+
+export function App() {
+  const [table, setTable] = useState<LocalTable | null>(null);
+  const [settings, setSettings] = useState<GameSettings>(() => loadJSON(SETTINGS_KEY, DEFAULT_SETTINGS));
+  const [canResume, setCanResume] = useState(hasSavedSession);
+
+  const start = (resume: boolean) => {
+    table?.destroy();
+    if (!resume) LocalTable.clearSession();
+    saveJSON(SETTINGS_KEY, settings);
+    const t = new LocalTable(settings, { resume });
+    setTable(t);
+    t.nextHand();
+  };
+
+  return (
+    <GlossaryProvider>
+      {table ? (
+        <Game
+          table={table}
+          onQuit={() => {
+            table.destroy();
+            setTable(null);
+            setCanResume(hasSavedSession());
+          }}
+          onRestart={() => start(false)}
+        />
+      ) : (
+        <Setup settings={settings} onChange={setSettings} canResume={canResume} onStart={start} />
+      )}
+    </GlossaryProvider>
+  );
+}
+
+function Setup({ settings: s, onChange, canResume, onStart }: {
+  settings: GameSettings; onChange: (s: GameSettings) => void; canResume: boolean; onStart: (resume: boolean) => void;
+}) {
+  const set = <K extends keyof GameSettings>(k: K, v: GameSettings[K]) => onChange({ ...s, [k]: v });
+  return (
+    <div className="setup">
+      <div className="setup-card">
+        <h1>
+          <span className="suit-mark">♠</span> Poker Simulator
+        </h1>
+        <p className="tag">
+          <Term k="No-Limit">No-Limit</Term> Texas Hold'em against bots. Play chips only.
+        </p>
+        <div className="mode-pick">
+          {(['cash', 'sng'] as const).map((m) => (
+            <button key={m} className={`mode ${s.mode === m ? 'on' : ''}`} onClick={() => set('mode', m)}>
+              <b>{m === 'cash' ? 'Cash game' : 'Sit-and-go'}</b>
+              <span>{m === 'cash' ? 'Fixed blinds, rebuy any time you bust.' : 'Blinds rise every few hands. Last one standing wins.'}</span>
+            </button>
+          ))}
+        </div>
+        <div className="form-grid">
+          <label>
+            Your name
+            <input value={s.playerName} maxLength={14} onChange={(e) => set('playerName', e.target.value)} />
+          </label>
+          <label>
+            Seats (incl. you)
+            <select value={s.seats} onChange={(e) => set('seats', Number(e.target.value))}>
+              {[2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}{n === 2 ? ' (heads-up)' : n === 6 ? ' (6-max)' : n === 9 ? ' (full ring)' : ''}</option>)}
+            </select>
+          </label>
+          <label>
+            Bot difficulty
+            <select value={s.difficulty} onChange={(e) => set('difficulty', e.target.value as GameSettings['difficulty'])}>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <label>
+            Starting stack
+            <input type="number" min={100} step={100} value={s.startingStack} onChange={(e) => set('startingStack', Math.max(20, Number(e.target.value) || 1000))} />
+          </label>
+          <label>
+            <span><Term k="Blinds">Blinds</Term> {s.mode === 'sng' ? '(starting)' : ''}</span>
+            <span className="blinds-in">
+              <input type="number" min={1} value={s.smallBlind} onChange={(e) => { const sb = Math.max(1, Number(e.target.value) || 1); onChange({ ...s, smallBlind: sb, bigBlind: sb * 2 }); }} />
+              <span>/</span>
+              <input type="number" min={2} value={s.bigBlind} onChange={(e) => set('bigBlind', Math.max(s.smallBlind, Number(e.target.value) || 2))} />
+            </span>
+          </label>
+          {s.mode === 'sng' && (
+            <label>
+              Hands per blind level
+              <input type="number" min={3} max={50} value={s.handsPerLevel} onChange={(e) => set('handsPerLevel', Math.max(3, Number(e.target.value) || 10))} />
+            </label>
+          )}
+        </div>
+        <p className="muted small">
+          {chips(s.startingStack)} chips = {Math.round(s.startingStack / s.bigBlind)} <Term k="BB">big blinds</Term>.
+        </p>
+        <div className="setup-actions">
+          {canResume && <button className="btn ghost" onClick={() => onStart(true)}>Resume last table</button>}
+          <button className="btn primary" onClick={() => onStart(false)}>Deal me in</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => void; onRestart: () => void }) {
+  const snap = useSyncExternalStore((cb) => table.subscribe(cb), table.getSnapshot);
+  const [showSettings, setShowSettings] = useState(false);
+  useSounds(snap);
+  useEffect(() => setSoundEnabled(snap.prefs.sound), [snap.prefs.sound]);
+
+  // N / Enter deals the next hand when it's over.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (snap.status === 'hand-over' && (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !(e.target instanceof HTMLInputElement)))) table.nextHand();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [snap.status, table]);
+
+  const view = snap.view;
+  const heroTurn = !!view?.legal;
+  const { settings: st } = snap;
+
+  return (
+    <div className={`game felt-${snap.prefs.felt}`}>
+      <header className="topbar">
+        <div className="brand"><span className="suit-mark">♠</span> Poker Simulator</div>
+        <div className="tb-info">
+          <span><Term k={st.mode === 'cash' ? 'Cash game' : 'Sit-and-go'}>{st.mode === 'cash' ? 'Cash game' : 'Sit-and-go'}</Term></span>
+          <span><Term k="Blinds">Blinds</Term> <b>{chips(snap.blinds.sb)}/{chips(snap.blinds.bb)}</b></span>
+          {st.mode === 'sng' && <span>Level {snap.level + 1} · next in {snap.handsUntilLevel}</span>}
+          {view && <span>Hand #{view.handNumber}</span>}
+          <span className="diff">Bots: {st.difficulty}</span>
+        </div>
+        <div className="tb-actions">
+          <button className="icon-btn" onClick={() => setShowSettings(true)}>Settings</button>
+          <button className="icon-btn" onClick={onQuit}>Leave table</button>
+        </div>
+      </header>
+
+      <main className="main">
+        <section className="play">
+          <Table snap={snap} />
+          <div className="controls">
+            {snap.prefs.hints && view && <HintPanel snap={snap} />}
+            {heroTurn ? (
+              <ActionBar view={view!} onAct={(a) => table.act(a)} />
+            ) : (
+              <StatusBar snap={snap} table={table} onRestart={onRestart} />
+            )}
+          </div>
+        </section>
+        <SidePanel snap={snap} onReview={() => table.holdAutoDeal()} />
+      </main>
+
+      {showSettings && <SettingsModal prefs={snap.prefs} onChange={(p) => table.setPrefs(p)} onClose={() => setShowSettings(false)} />}
+    </div>
+  );
+}
+
+function StatusBar({ snap, table, onRestart }: { snap: Snapshot; table: LocalTable; onRestart: () => void }) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!snap.autoDealAt) return;
+    const t = setInterval(() => force((x) => x + 1), 250);
+    return () => clearInterval(t);
+  }, [snap.autoDealAt]);
+  const view = snap.view;
+  const heroIn = view?.players.find((p) => p.id === HERO_ID);
+
+  if (snap.status === 'need-rebuy') {
+    return (
+      <div className="status-bar alert">
+        <span>You're out of chips.</span>
+        <button className="btn primary" onClick={() => table.rebuy()}>Rebuy {chips(snap.settings.startingStack)}</button>
+      </div>
+    );
+  }
+  if (snap.status === 'sng-over' && snap.sngResult) {
+    const { place, of } = snap.sngResult;
+    return (
+      <div className={`status-bar ${place === 1 ? 'win' : 'alert'}`}>
+        <span>{place === 1 ? `You won the sit-and-go! 1st of ${of}.` : `You finished ${ordinal(place)} of ${of}.`}</span>
+        <button className="btn primary" onClick={onRestart}>New sit-and-go</button>
+      </div>
+    );
+  }
+  if (snap.status === 'hand-over') {
+    const secs = snap.autoDealAt ? Math.max(0, Math.ceil((snap.autoDealAt - Date.now()) / 1000)) : null;
+    return (
+      <div className="status-bar">
+        <span className="muted">{secs !== null ? `Next hand in ${secs}s` : 'Hand over'}</span>
+        {snap.autoDealAt && <button className="btn ghost" onClick={() => table.holdAutoDeal()}>Pause</button>}
+        <button className="btn primary" onClick={() => table.nextHand()}>Deal next hand <kbd>N</kbd></button>
+      </div>
+    );
+  }
+  const actor = view?.players.find((p) => p.id === view.toActId);
+  return (
+    <div className="status-bar">
+      <span className="muted">
+        {heroIn?.folded ? 'You folded. ' : ''}
+        {view?.runout ? 'All-in: running the board out…' : actor ? `${actor.name} is thinking…` : 'Dealing…'}
+      </span>
+    </div>
+  );
+}
+
+function HintPanel({ snap }: { snap: Snapshot }) {
+  const view = snap.view!;
+  const me = view.players.find((p) => p.id === HERO_ID);
+  const hole = me && !me.folded && me.hole.every((c) => c !== null) ? (me.hole as CardT[]) : null;
+  const opponents = view.players.filter((p) => p.id !== HERO_ID && !p.folded).length;
+  const key = hole ? `${hole.join()}|${view.board.join()}|${opponents}` : '';
+  const eq = useMemo(() => (hole && opponents > 0 ? estimateEquity(hole, view.board, opponents, 3000) : null), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!hole || !eq) return null;
+  const made = view.board.length >= 3 ? describeHand(evaluate([...hole, ...view.board])) : null;
+  const la = view.legal;
+  const need = la?.canCall ? la.callAmount / (view.pot + la.callAmount) : null;
+  return (
+    <div className="hint">
+      <span>{made ? <>Your hand: <b>{made}</b></> : 'Preflop'}</span>
+      <span>
+        <Term k="Equity">Equity</Term> vs {opponents} random {opponents === 1 ? 'hand' : 'hands'}: <b>{Math.round(eq.equity * 100)}%</b>
+      </span>
+      {need !== null && (
+        <span className={eq.equity >= need ? 'good' : 'bad'}>
+          Call needs <b>{Math.round(need * 100)}%</b> <HelpQ k="Pot odds" />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SettingsModal({ prefs, onChange, onClose }: { prefs: Preferences; onChange: (p: Partial<Preferences>) => void; onClose: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const toggle = (k: keyof Preferences, label: React.ReactNode, help?: string) => (
+    <label className="toggle">
+      <input type="checkbox" checked={prefs[k] as boolean} onChange={(e) => onChange({ [k]: e.target.checked })} />
+      <span>{label}{help && <small>{help}</small>}</span>
+    </label>
+  );
+  return (
+    <div className="modal-back" onMouseDown={onClose}>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
+        <h2>Settings</h2>
+        <div className="set-row">
+          <span>Table felt</span>
+          <div className="seg">
+            {(['crimson', 'green'] as const).map((f) => (
+              <button key={f} className={prefs.felt === f ? 'on' : ''} onClick={() => onChange({ felt: f })}>{f === 'crimson' ? 'Crimson' : 'Classic green'}</button>
+            ))}
+          </div>
+        </div>
+        <div className="set-row">
+          <span>Speed</span>
+          <div className="seg">
+            {([[1.6, 'Slow'], [1, 'Normal'], [0.55, 'Fast'], [0.25, 'Turbo']] as const).map(([v, l]) => (
+              <button key={l} className={prefs.speed === v ? 'on' : ''} onClick={() => onChange({ speed: v })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {toggle('sound', 'Sound effects')}
+        {toggle('autoDeal', 'Auto-deal the next hand')}
+        {toggle('fourColor', 'Four-color deck', 'Clubs green, diamonds blue: flushes are easier to spot.')}
+        {toggle('hints', <>Hand-strength hint (<Term k="Equity">equity</Term>)</>, 'Shows your made hand, equity vs random hands and the price of a call.')}
+        {toggle('showLosers', <>Show my losing hands at <Term k="Showdown">showdown</Term></>, 'Off: you muck automatically when beaten.')}
+        {toggle('revealAfterHand', 'Training: reveal bot cards in hand history', 'Not realistic, but useful for learning what opponents had. Applies to future hands.')}
+        <div className="modal-foot">
+          <button
+            className="btn ghost danger"
+            onClick={() => {
+              if (confirm('Reset all stats and hand history?')) {
+                LocalTable.resetStats();
+                location.reload();
+              }
+            }}
+          >
+            Reset stats &amp; history
+          </button>
+          <button className="btn primary" onClick={onClose}>Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Play sounds for new events. */
+function useSounds(snap: Snapshot) {
+  const seen = useRef({ hand: -1, n: 0, turn: false });
+  useEffect(() => {
+    const v = snap.view;
+    if (!v || !snap.prefs.sound) return;
+    const s = seen.current;
+    if (s.hand !== v.handNumber) {
+      s.hand = v.handNumber;
+      s.n = 0;
+      sfx.card();
+    }
+    const fresh = v.events.slice(s.n);
+    s.n = v.events.length;
+    let i = 0;
+    for (const e of fresh) {
+      const play = () => {
+        if (e.t === 'street') sfx.card();
+        else if (e.t === 'action') {
+          if (e.type === 'check') sfx.check();
+          else if (e.type === 'fold') sfx.fold();
+          else sfx.chips();
+        } else if (e.t === 'award' && e.id === HERO_ID) sfx.win();
+      };
+      setTimeout(play, i++ * 90);
+    }
+    const myTurn = !!v.legal;
+    if (myTurn && !s.turn) sfx.turn();
+    s.turn = myTurn;
+  }, [snap]);
+}
