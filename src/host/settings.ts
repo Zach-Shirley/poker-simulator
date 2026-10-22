@@ -29,6 +29,8 @@ export interface Preferences {
   revealAfterHand: boolean;
   /** Coach: grade each decision live, only in the hand review, or not at all. */
   coach: 'live' | 'review' | 'off';
+  /** Show each bot's play style (e.g. "Calling station") under its name. */
+  showStyles: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -52,6 +54,7 @@ export const DEFAULT_PREFS: Preferences = {
   hints: false,
   revealAfterHand: false,
   coach: 'live',
+  showStyles: true,
 };
 
 /** Sit-and-go blind schedule, as multiples of the starting blinds. */

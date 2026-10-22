@@ -171,6 +171,16 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
           <span className="diff">Bots: {st.difficulty}</span>
         </div>
         <div className="tb-actions">
+          <div className="eye-group">
+            <EyeToggle label="Styles" title="Show or hide bot play styles" on={snap.prefs.showStyles} onClick={() => table.setPrefs({ showStyles: !snap.prefs.showStyles })} />
+            <EyeToggle
+              label="Coach"
+              title="Show or hide live coach notes (hidden still grades for your review)"
+              on={snap.prefs.coach === 'live'}
+              onClick={() => table.setPrefs({ coach: snap.prefs.coach === 'live' ? 'review' : 'live' })}
+            />
+            <EyeToggle label="Equity" title="Show or hide the equity hint" on={snap.prefs.hints} onClick={() => table.setPrefs({ hints: !snap.prefs.hints })} />
+          </div>
           <button className="icon-btn" onClick={() => { table.holdAutoDeal(); setShowTrainer(true); }}>Trainer</button>
           <button className="icon-btn" onClick={() => setShowSettings(true)}>Settings</button>
           <button className="icon-btn" onClick={onQuit}>Leave table</button>
@@ -200,6 +210,19 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
       {showTrainer && <Trainer onClose={() => setShowTrainer(false)} fourColor={snap.prefs.fourColor} />}
       {showSettings && <SettingsModal prefs={snap.prefs} onChange={(p) => table.setPrefs(p)} onClose={() => setShowSettings(false)} />}
     </div>
+  );
+}
+
+function EyeToggle({ label, title, on, onClick }: { label: string; title: string; on: boolean; onClick: () => void }) {
+  return (
+    <button className={`icon-btn eye-btn ${on ? 'on' : 'off'}`} title={title} aria-pressed={on} onClick={onClick}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+        {!on && <path d="M3 3l18 18" />}
+      </svg>
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -359,6 +382,7 @@ function SettingsModal({ prefs, onChange, onClose }: { prefs: Preferences; onCha
             ))}
           </div>
         </div>
+        {toggle('showStyles', 'Show bot play styles', 'Labels like "Calling station" under each bot. Hide them to practise reading players from how they play.')}
         {toggle('sound', 'Sound effects')}
         {toggle('autoDeal', 'Auto-deal the next hand')}
         {toggle('fourColor', 'Four-color deck', 'Clubs green, diamonds blue: flushes are easier to spot.')}

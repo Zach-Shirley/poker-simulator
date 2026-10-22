@@ -247,6 +247,12 @@ kbd {
 .pos-badge .term-q { width: 13px; height: 13px; font-size: 9px; }
 .pstack { font-weight: 800; color: var(--gold); font-size: 15px; margin-top: 2px; display: flex; gap: 6px; justify-content: center; align-items: center; }
 .pstyle { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+/* Eye toggles in the top bar: show or hide bot styles, the coach and the equity hint. */
+.eye-group { display: flex; gap: 4px; padding-right: 6px; margin-right: 2px; border-right: 1px solid var(--line); }
+.eye-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; }
+.eye-btn svg { width: 16px; height: 16px; }
+.eye-btn.off { opacity: 0.55; }
+.eye-btn.off span { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.4); }
 .allin-tag { font-size: 9.5px; padding: 2px 5px; border-radius: 5px; background: var(--accent); color: #fff; letter-spacing: 0.06em; }
 .bubble {
   position: absolute; top: -12px; right: -10px; font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
@@ -423,5 +429,5 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .card.lg .c-pip { font-size: 28px; }
   .card-slot { width: 52px; height: 72px; }
   .plate { padding: 6px 10px 5px; }
-  .pstyle { display: none; }
+  .pstyle { font-size: 9.5px; margin-top: 0; }
 }

@@ -149,7 +149,7 @@ export function Table({ snap }: Props) {
                   {tp.busted ? (tp.finish ? `Out · ${ordinal(tp.finish)}` : 'Out') : chips(p ? p.stack : tp.stack)}
                   {p?.allIn && !complete && <span className="allin-tag">ALL-IN</span>}
                 </div>
-                {!isHero && tp.personality && snap.settings.difficulty && (
+                {!isHero && tp.personality && prefs.showStyles !== false && (
                   <div className="pstyle">{tp.personality.style}</div>
                 )}
                 {labels[tp.id] && !complete && <div className={`bubble b-${labels[tp.id].toLowerCase().replace(/\W/g, '')}`}>{labels[tp.id]}</div>}
