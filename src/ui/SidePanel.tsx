@@ -49,7 +49,7 @@ function HandLog({ snap }: { snap: Snapshot }) {
   return (
     <div className="log" ref={ref}>
       <div className="log-head">
-        Hand #{view.handNumber} · <Term k="Blinds">blinds</Term> {chips(view.config.smallBlind)}/{chips(view.config.bigBlind)}
+        Hand #{view.handNumber} · blinds {chips(view.config.smallBlind)}/{chips(view.config.bigBlind)}
       </div>
       {lines.map((l, i) => (
         <div key={i} className={`log-line ${l.kind} ${l.id === HERO_ID ? 'me' : ''}`}>
@@ -157,9 +157,9 @@ function StatsView({ stats: s, history }: { stats: Stats; history: HandRecord[] 
     [<Term k="PFR">PFR</Term>, pct(s.pfrHands, s.handsPlayed)],
     [<Term k="Showdown">Showdowns</Term>, `${chips(s.showdowns)} · won ${pct(s.showdownsWon, s.showdowns)}`],
     ['Biggest pot won', chips(s.biggestPot)],
-    [<Term k="Cash game">Cash net</Term>, `${s.cashNet > 0 ? '+' : ''}${chips(s.cashNet)}`],
+    ['Cash net', `${s.cashNet > 0 ? '+' : ''}${chips(s.cashNet)}`],
     ['Rebuys', chips(s.rebuys)],
-    [<Term k="Sit-and-go">Sit-and-gos</Term>, `${chips(s.sngPlayed)} played · ${chips(s.sngWins)} won`],
+    ['Sit-and-gos', `${chips(s.sngPlayed)} played · ${chips(s.sngWins)} won`],
     ['Best finish', s.sngBestFinish ? `#${s.sngBestFinish}` : '—'],
   ];
   return (

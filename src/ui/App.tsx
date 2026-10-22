@@ -95,7 +95,7 @@ function Setup({ settings: s, onChange, canResume, onStart, onTrainer }: {
             <input type="number" min={100} step={100} value={s.startingStack} onChange={(e) => set('startingStack', Math.max(20, Number(e.target.value) || 1000))} />
           </label>
           <label>
-            <span><Term k="Blinds">Blinds</Term> {s.mode === 'sng' ? '(starting)' : ''}</span>
+            <span>Blinds {s.mode === 'sng' ? '(starting)' : ''}</span>
             <span className="blinds-in">
               <input type="number" min={1} value={s.smallBlind} onChange={(e) => { const sb = Math.max(1, Number(e.target.value) || 1); onChange({ ...s, smallBlind: sb, bigBlind: sb * 2 }); }} />
               <span>/</span>
@@ -149,8 +149,8 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
       <header className="topbar">
         <div className="brand"><span className="suit-mark">♠</span> Poker Simulator</div>
         <div className="tb-info">
-          <span><Term k={st.mode === 'cash' ? 'Cash game' : 'Sit-and-go'}>{st.mode === 'cash' ? 'Cash game' : 'Sit-and-go'}</Term></span>
-          <span><Term k="Blinds">Blinds</Term> <b>{chips(snap.blinds.sb)}/{chips(snap.blinds.bb)}</b></span>
+          <span>{st.mode === 'cash' ? 'Cash game' : 'Sit-and-go'}</span>
+          <span>Blinds <b>{chips(snap.blinds.sb)}/{chips(snap.blinds.bb)}</b></span>
           {st.mode === 'sng' && <span>Level {snap.level + 1} · next in {snap.handsUntilLevel}</span>}
           {view && <span>Hand #{view.handNumber}</span>}
           <span className="diff">Bots: {st.difficulty}</span>
@@ -167,12 +167,14 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
           <Table snap={snap} />
           <div className="controls">
             {snap.prefs.coach === 'live' && <CoachStrip grades={snap.grades} />}
-            {snap.prefs.hints && view && <HintPanel snap={snap} />}
-            {heroTurn ? (
-              <ActionBar view={view!} onAct={(a) => table.act(a)} />
-            ) : (
-              <StatusBar snap={snap} table={table} onRestart={onRestart} onReview={() => { table.holdAutoDeal(); setReview(true); }} />
-            )}
+            <div className="control-row">
+              {snap.prefs.hints && view && <HintPanel snap={snap} />}
+              {heroTurn ? (
+                <ActionBar view={view!} onAct={(a) => table.act(a)} />
+              ) : (
+                <StatusBar snap={snap} table={table} onRestart={onRestart} onReview={() => { table.holdAutoDeal(); setReview(true); }} />
+              )}
+            </div>
           </div>
         </section>
         <SidePanel snap={snap} onReview={() => table.holdAutoDeal()} />
@@ -243,6 +245,14 @@ function StatusBar({ snap, table, onRestart, onReview }: { snap: Snapshot; table
   );
 }
 
+const RANK_WORD = '23456789TJQKA';
+function classLabel(hole: CardT[]): string {
+  const r = hole.map((c) => (c >> 2) + 2).sort((a, b) => b - a);
+  const ch = (x: number) => (x === 10 ? '10' : RANK_WORD[x - 2]);
+  if (r[0] === r[1]) return `Pocket ${ch(r[0])}s`;
+  return `${ch(r[0])}-${ch(r[1])} ${(hole[0] & 3) === (hole[1] & 3) ? 'suited' : 'offsuit'}`;
+}
+
 function HintPanel({ snap }: { snap: Snapshot }) {
   const view = snap.view!;
   const me = view.players.find((p) => p.id === HERO_ID);
@@ -251,20 +261,31 @@ function HintPanel({ snap }: { snap: Snapshot }) {
   const key = hole ? `${hole.join()}|${view.board.join()}|${opponents}` : '';
   const eq = useMemo(() => (hole && opponents > 0 ? estimateEquity(hole, view.board, opponents, 3000) : null), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!hole || !eq) return null;
-  const made = view.board.length >= 3 ? describeHand(evaluate([...hole, ...view.board])) : null;
+  const made = view.board.length >= 3 ? describeHand(evaluate([...hole, ...view.board])).split(' (')[0] : null;
   const la = view.legal;
   const need = la?.canCall ? la.callAmount / (view.pot + la.callAmount) : null;
+  const pct = Math.round(eq.equity * 100);
+  // A "fair share" line: with N opponents an average hand wins 1/(N+1) of the time.
+  const fair = 1 / (opponents + 1);
   return (
     <div className="hint">
-      <span>{made ? <>Your hand: <b>{made}</b></> : 'Preflop'}</span>
-      <span>
-        <Term k="Equity">Equity</Term> vs {opponents} random {opponents === 1 ? 'hand' : 'hands'}: <b>{Math.round(eq.equity * 100)}%</b>
-      </span>
-      {need !== null && (
-        <span className={eq.equity >= need ? 'good' : 'bad'}>
-          Call needs <b>{Math.round(need * 100)}%</b> <HelpQ k="Pot odds" />
-        </span>
-      )}
+      <div className="hint-top">
+        <span className="hint-made">{made ?? classLabel(hole)}</span>
+        <b className={eq.equity >= fair ? 'good' : 'bad'}>{pct}%</b>
+      </div>
+      <div className="hint-meter" title="Your equity; the gold line is what a call needs">
+        <div className="hint-fill" style={{ width: `${pct}%` }} />
+        <div className="hint-fair" style={{ left: `${fair * 100}%` }} />
+        {need !== null && <div className="hint-need" style={{ left: `${need * 100}%` }} />}
+      </div>
+      <div className="hint-sub">
+        <Term k="Equity">Equity</Term> vs {opponents} random {opponents === 1 ? 'hand' : 'hands'}
+        {need !== null && (
+          <span className={eq.equity >= need ? 'good' : 'bad'}>
+            {' '}· call needs {Math.round(need * 100)}% <HelpQ k="Pot odds" />
+          </span>
+        )}
+      </div>
     </div>
   );
 }

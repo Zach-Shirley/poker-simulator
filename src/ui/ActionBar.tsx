@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlayerAction } from '../engine/types';
 import type { TableView } from '../engine/view';
-import { HelpQ, Term } from './Term';
+import { Term } from './Term';
 import { chips } from './format';
 
 interface Props {
@@ -84,21 +84,18 @@ export function ActionBar({ view, onAct }: Props) {
             <button className="btn fold" onClick={() => onAct({ type: 'fold' })}>
               Fold <kbd>F</kbd>
             </button>
-            <HelpQ k="Fold" />
           </span>
         )}
         <span className="btn-wrap">
           <button className="btn call" onClick={callOrCheck}>
             {la.canCheck ? <>Check <kbd>C</kbd></> : <>{callAllIn ? 'Call all-in' : 'Call'} {chips(la.callAmount)} <kbd>C</kbd></>}
           </button>
-          <HelpQ k={la.canCheck ? 'Check' : callAllIn ? 'All-in' : 'Call'} />
         </span>
         {la.canRaise && (
           <span className="btn-wrap">
             <button className="btn raise" onClick={() => raise(amount)}>
               {raiseAllIn ? 'All-in' : raiseWord} {chips(amount)} <kbd>R</kbd>
             </button>
-            <HelpQ k={raiseAllIn ? 'All-in' : la.raiseKind === 'bet' ? 'Bet' : 'Raise'} />
           </span>
         )}
       </div>

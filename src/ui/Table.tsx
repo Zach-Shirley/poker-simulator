@@ -90,7 +90,7 @@ export function Table({ snap }: Props) {
           </div>
           {view && (
             <div className="pot">
-              <Term k="Pot">Pot</Term> <b>{chips(complete ? results.reduce((a, r) => a + r.amount, 0) : view.pot)}</b>
+              Pot <b>{chips(complete ? results.reduce((a, r) => a + r.amount, 0) : view.pot)}</b>
               {!complete && view.collectedPot !== view.pot && view.collectedPot > 0 && (
                 <span className="pot-sub"> (in middle {chips(view.collectedPot)})</span>
               )}
