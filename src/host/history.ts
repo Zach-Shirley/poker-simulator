@@ -2,6 +2,7 @@ import type { Card } from '../engine/cards';
 import type { HandEvent, HandState, PotResult } from '../engine/types';
 import { positionLabels } from '../engine/view';
 import type { GameMode } from './settings';
+import type { Grade } from '../coach/preflop';
 
 export interface HandRecordPlayer {
   id: string;
@@ -14,6 +15,8 @@ export interface HandRecordPlayer {
   isHero: boolean;
   /** True when these cards were only revealed by the training option. */
   revealedByTraining: boolean;
+  /** Table-visible play style of a bot. */
+  style?: string;
 }
 
 export interface HandRecord {
@@ -33,9 +36,11 @@ export interface HandRecord {
   heroSawShowdown: boolean;
   heroWon: boolean;
   heroPotWon: number;
+  /** Coach grades for each of your decisions, in order. */
+  decisions?: Grade[];
 }
 
-export function buildRecord(s: HandState, heroId: string, startStacks: Record<string, number>, mode: GameMode, revealAll: boolean): HandRecord {
+export function buildRecord(s: HandState, heroId: string, startStacks: Record<string, number>, mode: GameMode, revealAll: boolean, styles: Record<string, string | undefined> = {}, decisions: Grade[] = []): HandRecord {
   const labels = positionLabels(s.players.length, s.buttonIdx);
   const flopAt = s.events.findIndex((e) => e.t === 'street');
   const pre = flopAt < 0 ? s.events : s.events.slice(0, flopAt);
@@ -58,6 +63,7 @@ export function buildRecord(s: HandState, heroId: string, startStacks: Record<st
         hole: p.hole.map((c) => (visible || revealAll ? c : null)),
         isHero: p.id === heroId,
         revealedByTraining: !visible && revealAll,
+        style: styles[p.id],
       };
     }),
     board: s.board.slice(),
@@ -69,6 +75,7 @@ export function buildRecord(s: HandState, heroId: string, startStacks: Record<st
     heroSawShowdown: !!hero && !hero.folded && s.events.some((e) => e.t === 'show' || e.t === 'muck'),
     heroWon: heroPotWon > 0,
     heroPotWon,
+    decisions,
   };
 }
 

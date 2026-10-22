@@ -20,10 +20,18 @@ export function ActionBar({ view, onAct }: Props) {
   useEffect(() => setAmount(la.minRaiseTo), [turnKey, la.minRaiseTo]);
 
   const clamp = (x: number) => Math.max(la.minRaiseTo, Math.min(la.maxRaiseTo, Math.round(x)));
+  // Slider, presets and arrow keys land on tidy numbers: steps of 5, or 10 from 100 up
+  // (never smaller than the small blind). The minimum and all-in stay reachable exactly.
+  const snap = (x: number) => {
+    if (x >= la.maxRaiseTo) return la.maxRaiseTo;
+    if (x <= la.minRaiseTo) return la.minRaiseTo;
+    const step = Math.max(x >= 100 ? 10 : 5, view.config.smallBlind);
+    return clamp(Math.round(x / step) * step);
+  };
   const presets = useMemo(() => {
     // Pot-sized raise: call first, then raise the size of the pot after the call.
     const potAfterCall = view.pot + la.callAmount;
-    const make = (f: number) => clamp(view.currentBet + f * potAfterCall);
+    const make = (f: number) => snap(view.currentBet + f * potAfterCall);
     return [
       { label: '½ Pot', key: '1', to: make(0.5) },
       { label: '⅔ Pot', key: '2', to: make(2 / 3) },
@@ -47,8 +55,8 @@ export function ActionBar({ view, onAct }: Props) {
       else if (k === 'a' && la.canRaise) raise(la.maxRaiseTo);
       else if (k === 'a' && !la.canRaise && la.canCall) onAct({ type: 'call' });
       else if (['1', '2', '3'].includes(k) && la.canRaise) setAmount(presets[Number(k) - 1].to);
-      else if (k === 'arrowup' && la.canRaise) { e.preventDefault(); setAmount((x) => clamp(x + bb)); }
-      else if (k === 'arrowdown' && la.canRaise) { e.preventDefault(); setAmount((x) => clamp(x - bb)); }
+      else if (k === 'arrowup' && la.canRaise) { e.preventDefault(); setAmount((x) => snap(x + bb)); }
+      else if (k === 'arrowdown' && la.canRaise) { e.preventDefault(); setAmount((x) => snap(x - bb)); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -109,7 +117,7 @@ export function ActionBar({ view, onAct }: Props) {
             max={la.maxRaiseTo}
             step={1}
             value={amount}
-            onChange={(e) => setAmount(Number(e.target.value))}
+            onChange={(e) => setAmount(snap(Number(e.target.value)))}
             aria-label="Raise amount"
           />
           <input

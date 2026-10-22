@@ -5,6 +5,8 @@ import { estimateEquity } from '../bots/equity';
 import { HERO_ID, LocalTable, hasSavedSession, type Snapshot } from '../host/table';
 import { DEFAULT_SETTINGS, loadJSON, saveJSON, type GameSettings, type Preferences } from '../host/settings';
 import { ActionBar } from './ActionBar';
+import { CoachStrip, ReviewModal } from './Coach';
+import { Trainer } from './Trainer';
 import { SidePanel } from './SidePanel';
 import { Table, ordinal } from './Table';
 import { GlossaryProvider, HelpQ, Term } from './Term';
@@ -15,6 +17,7 @@ const SETTINGS_KEY = 'poker.settings.v1';
 
 export function App() {
   const [table, setTable] = useState<LocalTable | null>(null);
+  const [trainer, setTrainer] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => loadJSON(SETTINGS_KEY, DEFAULT_SETTINGS));
   const [canResume, setCanResume] = useState(hasSavedSession);
 
@@ -40,14 +43,15 @@ export function App() {
           onRestart={() => start(false)}
         />
       ) : (
-        <Setup settings={settings} onChange={setSettings} canResume={canResume} onStart={start} />
+        <Setup settings={settings} onChange={setSettings} canResume={canResume} onStart={start} onTrainer={() => setTrainer(true)} />
       )}
+      {trainer && !table && <Trainer onClose={() => setTrainer(false)} fourColor={loadJSON('poker.prefs.v1', { fourColor: false }).fourColor} />}
     </GlossaryProvider>
   );
 }
 
-function Setup({ settings: s, onChange, canResume, onStart }: {
-  settings: GameSettings; onChange: (s: GameSettings) => void; canResume: boolean; onStart: (resume: boolean) => void;
+function Setup({ settings: s, onChange, canResume, onStart, onTrainer }: {
+  settings: GameSettings; onChange: (s: GameSettings) => void; canResume: boolean; onStart: (resume: boolean) => void; onTrainer: () => void;
 }) {
   const set = <K extends keyof GameSettings>(k: K, v: GameSettings[K]) => onChange({ ...s, [k]: v });
   return (
@@ -109,6 +113,8 @@ function Setup({ settings: s, onChange, canResume, onStart }: {
           {chips(s.startingStack)} chips = {Math.round(s.startingStack / s.bigBlind)} <Term k="BB">big blinds</Term>.
         </p>
         <div className="setup-actions">
+          <button className="btn ghost" onClick={onTrainer}>Preflop trainer</button>
+          <span style={{ flex: 1 }} />
           {canResume && <button className="btn ghost" onClick={() => onStart(true)}>Resume last table</button>}
           <button className="btn primary" onClick={() => onStart(false)}>Deal me in</button>
         </div>
@@ -120,6 +126,8 @@ function Setup({ settings: s, onChange, canResume, onStart }: {
 function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => void; onRestart: () => void }) {
   const snap = useSyncExternalStore((cb) => table.subscribe(cb), table.getSnapshot);
   const [showSettings, setShowSettings] = useState(false);
+  const [showTrainer, setShowTrainer] = useState(false);
+  const [review, setReview] = useState(false);
   useSounds(snap);
   useEffect(() => setSoundEnabled(snap.prefs.sound), [snap.prefs.sound]);
 
@@ -148,6 +156,7 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
           <span className="diff">Bots: {st.difficulty}</span>
         </div>
         <div className="tb-actions">
+          <button className="icon-btn" onClick={() => { table.holdAutoDeal(); setShowTrainer(true); }}>Trainer</button>
           <button className="icon-btn" onClick={() => setShowSettings(true)}>Settings</button>
           <button className="icon-btn" onClick={onQuit}>Leave table</button>
         </div>
@@ -157,23 +166,26 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
         <section className="play">
           <Table snap={snap} />
           <div className="controls">
+            {snap.prefs.coach === 'live' && <CoachStrip grades={snap.grades} />}
             {snap.prefs.hints && view && <HintPanel snap={snap} />}
             {heroTurn ? (
               <ActionBar view={view!} onAct={(a) => table.act(a)} />
             ) : (
-              <StatusBar snap={snap} table={table} onRestart={onRestart} />
+              <StatusBar snap={snap} table={table} onRestart={onRestart} onReview={() => { table.holdAutoDeal(); setReview(true); }} />
             )}
           </div>
         </section>
         <SidePanel snap={snap} onReview={() => table.holdAutoDeal()} />
       </main>
 
+      {review && snap.lastRecord && <ReviewModal record={snap.lastRecord} onClose={() => setReview(false)} />}
+      {showTrainer && <Trainer onClose={() => setShowTrainer(false)} fourColor={snap.prefs.fourColor} />}
       {showSettings && <SettingsModal prefs={snap.prefs} onChange={(p) => table.setPrefs(p)} onClose={() => setShowSettings(false)} />}
     </div>
   );
 }
 
-function StatusBar({ snap, table, onRestart }: { snap: Snapshot; table: LocalTable; onRestart: () => void }) {
+function StatusBar({ snap, table, onRestart, onReview }: { snap: Snapshot; table: LocalTable; onRestart: () => void; onReview: () => void }) {
   const [, force] = useState(0);
   useEffect(() => {
     if (!snap.autoDealAt) return;
@@ -182,11 +194,19 @@ function StatusBar({ snap, table, onRestart }: { snap: Snapshot; table: LocalTab
   }, [snap.autoDealAt]);
   const view = snap.view;
   const heroIn = view?.players.find((p) => p.id === HERO_ID);
+  const decisions = snap.lastRecord?.decisions ?? [];
+  const mistakes = decisions.filter((d) => d.verdict === 'mistake' || d.verdict === 'minor').length;
+  const reviewBtn = snap.prefs.coach !== 'off' && decisions.length > 0 && (
+    <button className={`btn ghost ${mistakes ? 'warn' : ''}`} onClick={onReview}>
+      Review hand{mistakes ? ` · ${mistakes} to fix` : ' · all good'}
+    </button>
+  );
 
   if (snap.status === 'need-rebuy') {
     return (
       <div className="status-bar alert">
         <span>You're out of chips.</span>
+        {reviewBtn}
         <button className="btn primary" onClick={() => table.rebuy()}>Rebuy {chips(snap.settings.startingStack)}</button>
       </div>
     );
@@ -196,6 +216,7 @@ function StatusBar({ snap, table, onRestart }: { snap: Snapshot; table: LocalTab
     return (
       <div className={`status-bar ${place === 1 ? 'win' : 'alert'}`}>
         <span>{place === 1 ? `You won the sit-and-go! 1st of ${of}.` : `You finished ${ordinal(place)} of ${of}.`}</span>
+        {reviewBtn}
         <button className="btn primary" onClick={onRestart}>New sit-and-go</button>
       </div>
     );
@@ -205,6 +226,7 @@ function StatusBar({ snap, table, onRestart }: { snap: Snapshot; table: LocalTab
     return (
       <div className="status-bar">
         <span className="muted">{secs !== null ? `Next hand in ${secs}s` : 'Hand over'}</span>
+        {reviewBtn}
         {snap.autoDealAt && <button className="btn ghost" onClick={() => table.holdAutoDeal()}>Pause</button>}
         <button className="btn primary" onClick={() => table.nextHand()}>Deal next hand <kbd>N</kbd></button>
       </div>
@@ -276,6 +298,14 @@ function SettingsModal({ prefs, onChange, onClose }: { prefs: Preferences; onCha
           <div className="seg">
             {([[1.6, 'Slow'], [1, 'Normal'], [0.55, 'Fast'], [0.25, 'Turbo']] as const).map(([v, l]) => (
               <button key={l} className={prefs.speed === v ? 'on' : ''} onClick={() => onChange({ speed: v })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="set-row">
+          <span>Coach<small className="set-help">Grades your decisions against preflop charts and opponents' likely ranges.</small></span>
+          <div className="seg">
+            {([['live', 'Live'], ['review', 'Review only'], ['off', 'Off']] as const).map(([v, l]) => (
+              <button key={v} className={prefs.coach === v ? 'on' : ''} onClick={() => onChange({ coach: v })}>{l}</button>
             ))}
           </div>
         </div>

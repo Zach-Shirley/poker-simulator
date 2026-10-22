@@ -27,6 +27,8 @@ export interface Preferences {
   hints: boolean;
   /** Training: after each hand, reveal every bot's cards in hand history. */
   revealAfterHand: boolean;
+  /** Coach: grade each decision live, only in the hand review, or not at all. */
+  coach: 'live' | 'review' | 'off';
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -49,6 +51,7 @@ export const DEFAULT_PREFS: Preferences = {
   showLosers: false,
   hints: false,
   revealAfterHand: false,
+  coach: 'live',
 };
 
 /** Sit-and-go blind schedule, as multiples of the starting blinds. */

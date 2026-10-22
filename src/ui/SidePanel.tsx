@@ -3,6 +3,7 @@ import type { HandRecord, Stats } from '../host/history';
 import type { Snapshot } from '../host/table';
 import { HERO_ID } from '../host/table';
 import { Card } from './Card';
+import { HandReview, LeakReport } from './Coach';
 import { GLOSSARY } from './glossary';
 import { Term } from './Term';
 import { chips, describeEvents } from './format';
@@ -30,7 +31,7 @@ export function SidePanel({ snap, onReview }: { snap: Snapshot; onReview: () => 
       <div className="side-body">
         {tab === 'log' && <HandLog snap={snap} />}
         {tab === 'history' && <History history={snap.history} fourColor={snap.prefs.fourColor} />}
-        {tab === 'stats' && <StatsView stats={snap.stats} />}
+        {tab === 'stats' && <StatsView stats={snap.stats} history={snap.history} />}
         {tab === 'glossary' && <GlossaryList />}
       </div>
     </aside>
@@ -119,6 +120,12 @@ function HandDetail({ h, fourColor }: { h: HandRecord; fourColor: boolean }) {
           ))}
         </tbody>
       </table>
+      {(h.decisions?.length ?? 0) > 0 && (
+        <div className="h-review">
+          <div className="h-sub">Coach review</div>
+          <HandReview record={h} />
+        </div>
+      )}
       <div className="log small">
         {lines.map((l, i) => (
           <div key={i} className={`log-line ${l.kind}`}>
@@ -132,7 +139,17 @@ function HandDetail({ h, fourColor }: { h: HandRecord; fourColor: boolean }) {
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 
-function StatsView({ stats: s }: { stats: Stats }) {
+function exportHistory(stats: Stats, history: HandRecord[]) {
+  const data = JSON.stringify({ app: 'poker-simulator', version: 1, exportedAt: new Date().toISOString(), stats, history }, null, 1);
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `poker-history-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function StatsView({ stats: s, history }: { stats: Stats; history: HandRecord[] }) {
   const rows: [React.ReactNode, string][] = [
     ['Hands played', chips(s.handsPlayed)],
     ['Hands won', `${chips(s.handsWon)} (${pct(s.handsWon, s.handsPlayed)})`],
@@ -154,6 +171,10 @@ function StatsView({ stats: s }: { stats: Stats }) {
         </div>
       ))}
       <p className="muted small">Stats count hands you were dealt into and stay in this browser.</p>
+      <button className="btn ghost export" onClick={() => exportHistory(s, history)} disabled={!history.length}>
+        Export hand history (.json)
+      </button>
+      <LeakReport history={history} />
     </div>
   );
 }

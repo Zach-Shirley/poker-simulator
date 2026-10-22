@@ -3,6 +3,8 @@ import { secureRandomInt, shuffle } from '../engine/deck';
 import { advanceStreet, applyAction, startHand } from '../engine/hand';
 import type { HandSeat, HandState, PlayerAction } from '../engine/types';
 import { viewFor, type TableView } from '../engine/view';
+import { gradeDecision } from '../coach/review';
+import type { Grade } from '../coach/preflop';
 import { addHand, buildRecord, EMPTY_STATS, type HandRecord, type Stats } from './history';
 import { DEFAULT_PREFS, loadJSON, saveJSON, sngBlinds, type GameSettings, type Preferences } from './settings';
 
@@ -48,6 +50,8 @@ export interface Snapshot {
   sngResult: { place: number; of: number } | null;
   /** Ms until the next hand auto-deals, or null. */
   autoDealAt: number | null;
+  /** Coach grades for your decisions in the current hand. */
+  grades: Grade[];
 }
 
 interface SavedSession {
@@ -98,6 +102,9 @@ export class LocalTable {
   private sngResult: Snapshot['sngResult'] = null;
   private listeners = new Set<(s: Snapshot) => void>();
   private snapshot!: Snapshot;
+  private grades: Grade[] = [];
+  /** Decisions waiting to be graded (grading runs just after the action so the table stays snappy). */
+  private pending: { view: TableView; action: PlayerAction }[] = [];
 
   constructor(settings: GameSettings, opts: { resume?: boolean } = {}) {
     this.settings = settings;
@@ -193,6 +200,7 @@ export class LocalTable {
       lastRecord: this.lastRecord,
       sngResult: this.sngResult,
       autoDealAt: this.autoDealAt,
+      grades: this.grades,
     };
     for (const fn of this.listeners) fn(this.snapshot);
   }
@@ -220,6 +228,8 @@ export class LocalTable {
     this.hand = startHand({ smallBlind: sb, bigBlind: bb, ante: 0 }, dealt, buttonIdx, { handNumber: this.handNumber });
     this.status = 'playing';
     this.lastRecord = null;
+    this.grades = [];
+    this.pending = [];
     this.publish();
     this.schedule(this.delay(600));
   }
@@ -229,9 +239,30 @@ export class LocalTable {
     if (!this.hand || this.status !== 'playing') return;
     const toAct = this.hand.toAct === null ? null : this.hand.players[this.hand.toAct];
     if (!toAct || toAct.id !== HERO_ID) return;
+    const before = viewFor(this.hand, HERO_ID);
     this.hand = applyAction(this.hand, action);
+    this.pending.push({ view: before, action });
     this.publish();
     this.schedule(this.delay(350));
+    if (this.prefs.coach !== 'off') setTimeout(() => this.flushGrades(true), 0);
+  }
+
+  private styles(): Record<string, string | undefined> {
+    return Object.fromEntries(this.players.map((p) => [p.id, p.personality?.style]));
+  }
+
+  /** Grade any decisions still waiting. */
+  private flushGrades(publish: boolean) {
+    if (!this.pending.length) return;
+    const styles = this.styles();
+    for (const { view, action } of this.pending.splice(0)) {
+      try {
+        this.grades = [...this.grades, gradeDecision(view, HERO_ID, action, styles)];
+      } catch {
+        /* never let the coach break the game */
+      }
+    }
+    if (publish) this.publish();
   }
 
   private schedule(ms: number) {
@@ -269,7 +300,8 @@ export class LocalTable {
     const s = this.hand!;
     this.thinkingId = null;
     for (const p of s.players) this.players.find((t) => t.id === p.id)!.stack = p.stack;
-    const record = buildRecord(s, HERO_ID, this.startStacks, this.settings.mode, this.prefs.revealAfterHand);
+    if (this.prefs.coach !== 'off') this.flushGrades(false);
+    const record = buildRecord(s, HERO_ID, this.startStacks, this.settings.mode, this.prefs.revealAfterHand, this.styles(), this.grades);
     if (s.players.some((p) => p.id === HERO_ID)) {
       this.stats = addHand(this.stats, record);
       this.history = [record, ...this.history].slice(0, HISTORY_LIMIT);
