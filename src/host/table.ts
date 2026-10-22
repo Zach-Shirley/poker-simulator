@@ -4,6 +4,7 @@ import { advanceStreet, applyAction, startHand } from '../engine/hand';
 import type { HandSeat, HandState, PlayerAction } from '../engine/types';
 import { viewFor, type TableView } from '../engine/view';
 import { gradeDecision } from '../coach/review';
+import { saveMistakesFrom } from '../coach/mistakes';
 import type { Grade } from '../coach/preflop';
 import { addHand, buildRecord, EMPTY_STATS, type HandRecord, type Stats } from './history';
 import { DEFAULT_PREFS, loadJSON, saveJSON, sngBlinds, type GameSettings, type Preferences } from './settings';
@@ -305,6 +306,7 @@ export class LocalTable {
     if (s.players.some((p) => p.id === HERO_ID)) {
       this.stats = addHand(this.stats, record);
       this.history = [record, ...this.history].slice(0, HISTORY_LIMIT);
+      saveMistakesFrom(record);
     }
     this.lastRecord = record;
     this.status = 'hand-over';

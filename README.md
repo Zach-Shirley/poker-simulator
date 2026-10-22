@@ -22,8 +22,9 @@ No-Limit Texas Hold'em in the browser against bots, with a built-in coach that g
   - After the flop by your equity against each opponent's *likely range*, estimated from their seat, their visible play style and every bet, call and check they made, compared with the pot odds you were getting. It shows the range breakdown (two pair or better / one pair / draws / nothing) and why.
 - **Preflop trainer**: rapid-fire spots (open, facing a raise, facing a 3-bet, limpers) for 6 seats, 9 seats or heads-up, graded instantly with the 13×13 range chart, plus a chart browser.
 - **Hand replayer**: step through any past hand on the table (forward, back, autoplay, or click any line of the action log), with the coach's grade shown at each of your decisions. An optional quiz mode pauses before each of your decisions, asks what you'd do, then shows what you did and the coach's verdict.
+- **Mistake review**: every decision the coach flags is saved in your browser. From the home screen, **Review mistakes** replays each one up to the decision, asks for the right play, then shows the coach's explanation. Answer a spot correctly twice and it counts as learned.
 - **Leak report** in Stats (VPIP, PFR, aggression, showdown rates, river calls, most common coach mistakes) and **history export** to a JSON file.
-- **Hand history** for the last 150 hands, **stats** (VPIP, PFR, showdown win rate, cash net and more), an optional **equity hint**, a training option that reveals bot cards in history, a four-color deck, crimson or green felt, sounds and speed settings. All of it is saved in your browser.
+- **Hand history** for the last 150 hands, **stats** (VPIP, PFR, showdown win rate, cash net and more), an optional **equity hint** (the same range-based number the coach uses, plus equity against random hands for comparison), chip stacks for every player and every bet, a home screen with bots playing behind the menu, a training option that reveals bot cards in history, a four-color deck, crimson or green felt, sounds and speed settings. All of it is saved in your browser.
 
 ## Controls
 
@@ -87,6 +88,7 @@ Automated: 94 vitest tests, all passing. They cover:
 - **Simulation**: 10,000 hands of random legal play checking chip conservation and card uniqueness, plus 1,500 bot-vs-bot hands that must make only legal moves.
 - **Replay**: 2,000 random hands rebuilt step by step. Chips add up at every step, final stacks match, opponents' hidden cards never appear, and every one of your decisions gets a step.
 - **Chips**: every amount splits into the fewest casino chips and adds up exactly.
+- **Equity**: the hint and the coach share one seeded calculation, so the same spot always gives the same number.
 - **Coach**: range notation, chart consistency (tighter positions are subsets of looser ones), spot detection, preflop grading, range narrowing, equity against ranges, and drill generation.
 - **Host**: button movement, sit-and-go completion with unique finishing places, and heads-up.
 
@@ -112,7 +114,7 @@ Not tested:
 
 - Everything runs in your browser. Someone opening developer tools could read the deck in memory. That's fine for a single-player trainer, and it would move to a server for real multiplayer.
 - Bots are solid heuristics, not solvers. Their equity is estimated against random hands, so they don't model ranges, and strong players will find leaks.
-- The equity hint is also against random hands. Treat it as a rough guide.
+- Equity numbers are Monte Carlo estimates (3,000 samples, about ±1 point) against *modelled* ranges, so they're only as good as the range model.
 - The coach is a teaching model, not a solver. Preflop charts are simplified 100-big-blind charts, and short stacks (15 BB or less) use simple shove-or-fold ranges. Opponent ranges come from rules of thumb, so postflop grades are good guidance with real uncertainty, especially in multi-way pots.
 - The bots don't play from the same charts the coach teaches, so the coach's range estimates are a typical player's, adjusted for each bot's style.
 - No straddles, and no antes in the built-in modes; the engine supports antes.

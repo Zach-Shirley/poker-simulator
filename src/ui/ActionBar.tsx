@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PlayerAction } from '../engine/types';
 import type { TableView } from '../engine/view';
 import { Term } from './Term';
+import { NumberField } from './NumberField';
 import { chips } from './format';
 
 interface Props {
@@ -13,7 +14,6 @@ export function ActionBar({ view, onAct }: Props) {
   const la = view.legal!;
   const bb = view.config.bigBlind;
   const [amount, setAmount] = useState(la.minRaiseTo);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // Reset the raise amount each time it becomes our turn.
   const turnKey = `${view.handNumber}-${view.street}-${view.events.length}`;
@@ -46,7 +46,8 @@ export function ActionBar({ view, onAct }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement && e.target.type === 'number' && e.key !== 'Enter') return;
+      // The amount box handles its own keys (including Enter).
+      if (e.target instanceof HTMLInputElement && e.target.type === 'number') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Overlays (trainer, replayer, settings) own the keyboard while open.
       if (document.querySelector('.trainer-back, .modal-back')) return;
@@ -119,21 +120,14 @@ export function ActionBar({ view, onAct }: Props) {
             onChange={(e) => setAmount(snap(Number(e.target.value)))}
             aria-label="Raise amount"
           />
-          <input
-            ref={inputRef}
-            type="number"
+          <NumberField
             className="amt"
+            ariaLabel="Raise amount"
             min={la.minRaiseTo}
             max={la.maxRaiseTo}
             value={amount}
-            onChange={(e) => setAmount(Number(e.target.value) || la.minRaiseTo)}
-            onBlur={() => setAmount((x) => clamp(x))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                raise(amount);
-              }
-            }}
+            onCommit={setAmount}
+            onEnter={(n) => raise(n)}
           />
           <div className="minmax">
             <Term k="Min-raise">min</Term> {chips(la.minRaiseTo)} · max {chips(la.maxRaiseTo)}

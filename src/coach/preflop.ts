@@ -274,6 +274,8 @@ export interface Grade {
   rangeNote?: string;
   /** Name of the opponent the range breakdown describes. */
   vs?: string;
+  /** The better action when this one was graded down. */
+  better?: 'fold' | 'check' | 'call' | 'raise';
   breakdown?: { label: string; pct: number }[];
 }
 
@@ -314,6 +316,7 @@ export function gradePreflop(spot: PreflopSpot, hole: Card[], action: ActionType
   }
   return {
     street: 'preflop',
+    better: a.rec,
     verdict,
     title,
     action: actionText,

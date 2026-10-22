@@ -179,7 +179,7 @@ describe('postflop grading', () => {
     s = play(s, 'check', 'check', 'check', 'check'); // flop, turn checked
     s = play(s, 'bet 25'); // BB bets the pot on the river
     const v = viewFor(s, 'p0');
-    const g = gradeDecision(v, 'p0', { type: 'call' }, { p2: 'Tight-passive' }, 3000);
+    const g = gradeDecision(v, 'p0', { type: 'call' }, { p2: 'Tight-passive' });
     expect(g.need).toBeCloseTo(25 / 75, 2);
     expect(['mistake', 'minor']).toContain(g.verdict);
     expect(g.breakdown!.length).toBe(4);
@@ -189,7 +189,7 @@ describe('postflop grading', () => {
     s = play(s, 'call', 'fold', 'check');
     s = play(s, 'bet 10'); // flop: BB bets small
     const v = viewFor(s, 'p0');
-    expect(gradeDecision(v, 'p0', { type: 'fold' }, { p2: 'Balanced' }, 1500).verdict).toBe('mistake');
+    expect(gradeDecision(v, 'p0', { type: 'fold' }, { p2: 'Balanced' }).verdict).toBe('mistake');
   });
 });
 

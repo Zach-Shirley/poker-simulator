@@ -2,11 +2,16 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { Card as CardT } from '../engine/cards';
 import { describeHand, evaluate } from '../engine/evaluator';
 import { estimateEquity } from '../bots/equity';
+import { rangeEquity, RANGE_ITERATIONS } from '../coach/review';
 import { HERO_ID, LocalTable, hasSavedSession, type Snapshot } from '../host/table';
-import { DEFAULT_SETTINGS, loadJSON, saveJSON, type GameSettings, type Preferences } from '../host/settings';
+import { DEFAULT_PREFS, DEFAULT_SETTINGS, loadJSON, saveJSON, type GameSettings, type Preferences } from '../host/settings';
 import { ActionBar } from './ActionBar';
+import { NumberField } from './NumberField';
 import { CoachStrip, ReviewModal } from './Coach';
 import { Trainer } from './Trainer';
+import { MistakeReview } from './MistakeReview';
+import { DemoTable } from './DemoTable';
+import { backfillFromHistory, loadMistakes } from '../coach/mistakes';
 import { Replayer } from './Replayer';
 import type { HandRecord } from '../host/history';
 import { SidePanel } from './SidePanel';
@@ -20,6 +25,7 @@ const SETTINGS_KEY = 'poker.settings.v1';
 export function App() {
   const [table, setTable] = useState<LocalTable | null>(null);
   const [trainer, setTrainer] = useState(false);
+  const [mistakes, setMistakes] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => loadJSON(SETTINGS_KEY, DEFAULT_SETTINGS));
   const [canResume, setCanResume] = useState(hasSavedSession);
 
@@ -45,19 +51,22 @@ export function App() {
           onRestart={() => start(false)}
         />
       ) : (
-        <Setup settings={settings} onChange={setSettings} canResume={canResume} onStart={start} onTrainer={() => setTrainer(true)} />
+        <Setup settings={settings} onChange={setSettings} canResume={canResume} onStart={start} onTrainer={() => setTrainer(true)} onMistakes={() => setMistakes(true)} />
       )}
+      {mistakes && !table && <MistakeReview prefs={loadJSON('poker.prefs.v1', DEFAULT_PREFS)} onClose={() => setMistakes(false)} />}
       {trainer && !table && <Trainer onClose={() => setTrainer(false)} fourColor={loadJSON('poker.prefs.v1', { fourColor: false }).fourColor} />}
     </GlossaryProvider>
   );
 }
 
-function Setup({ settings: s, onChange, canResume, onStart, onTrainer }: {
-  settings: GameSettings; onChange: (s: GameSettings) => void; canResume: boolean; onStart: (resume: boolean) => void; onTrainer: () => void;
+function Setup({ settings: s, onChange, canResume, onStart, onTrainer, onMistakes }: {
+  settings: GameSettings; onChange: (s: GameSettings) => void; canResume: boolean; onStart: (resume: boolean) => void; onTrainer: () => void; onMistakes: () => void;
 }) {
+  const mistakeCount = useMemo(() => { backfillFromHistory(); return loadMistakes().length; }, []);
   const set = <K extends keyof GameSettings>(k: K, v: GameSettings[K]) => onChange({ ...s, [k]: v });
   return (
     <div className="setup">
+      <DemoTable prefs={loadJSON('poker.prefs.v1', DEFAULT_PREFS)} />
       <div className="setup-card">
         <h1>
           <span className="suit-mark">♠</span> Poker Simulator
@@ -94,20 +103,20 @@ function Setup({ settings: s, onChange, canResume, onStart, onTrainer }: {
           </label>
           <label>
             Starting stack
-            <input type="number" min={100} step={100} value={s.startingStack} onChange={(e) => set('startingStack', Math.max(20, Number(e.target.value) || 1000))} />
+            <NumberField min={20} step={100} value={s.startingStack} onCommit={(n) => set('startingStack', n)} />
           </label>
           <label>
             <span>Blinds {s.mode === 'sng' ? '(starting)' : ''}</span>
             <span className="blinds-in">
-              <input type="number" min={1} value={s.smallBlind} onChange={(e) => { const sb = Math.max(1, Number(e.target.value) || 1); onChange({ ...s, smallBlind: sb, bigBlind: sb * 2 }); }} />
+              <NumberField min={1} value={s.smallBlind} onCommit={(sb) => onChange({ ...s, smallBlind: sb, bigBlind: sb * 2 })} />
               <span>/</span>
-              <input type="number" min={2} value={s.bigBlind} onChange={(e) => set('bigBlind', Math.max(s.smallBlind, Number(e.target.value) || 2))} />
+              <NumberField min={Math.max(2, s.smallBlind)} value={s.bigBlind} onCommit={(n) => set('bigBlind', n)} />
             </span>
           </label>
           {s.mode === 'sng' && (
             <label>
               Hands per blind level
-              <input type="number" min={3} max={50} value={s.handsPerLevel} onChange={(e) => set('handsPerLevel', Math.max(3, Number(e.target.value) || 10))} />
+              <NumberField min={3} max={50} value={s.handsPerLevel} onCommit={(n) => set('handsPerLevel', n)} />
             </label>
           )}
         </div>
@@ -116,8 +125,9 @@ function Setup({ settings: s, onChange, canResume, onStart, onTrainer }: {
         </p>
         <div className="setup-actions">
           <button className="btn ghost" onClick={onTrainer}>Preflop trainer</button>
+          <button className={`btn ghost ${mistakeCount ? 'warn' : ''}`} onClick={onMistakes}>Review mistakes{mistakeCount ? ` (${mistakeCount})` : ''}</button>
           <span style={{ flex: 1 }} />
-          {canResume && <button className="btn ghost" onClick={() => onStart(true)}>Resume last table</button>}
+          {canResume && <button className="btn ghost" onClick={() => onStart(true)}>Resume table</button>}
           <button className="btn primary" onClick={() => onStart(false)}>Deal me in</button>
         </div>
       </div>
@@ -269,30 +279,38 @@ function HintPanel({ snap }: { snap: Snapshot }) {
   const me = view.players.find((p) => p.id === HERO_ID);
   const hole = me && !me.folded && me.hole.every((c) => c !== null) ? (me.hole as CardT[]) : null;
   const opponents = view.players.filter((p) => p.id !== HERO_ID && !p.folded).length;
-  const key = hole ? `${hole.join()}|${view.board.join()}|${opponents}` : '';
-  const eq = useMemo(() => (hole && opponents > 0 ? estimateEquity(hole, view.board, opponents, 3000) : null), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = hole ? `${view.handNumber}|${hole.join()}|${view.board.join()}|${view.events.length}` : '';
+  // Same calculation, iterations and random seed as the coach, so the numbers always match.
+  const eq = useMemo(() => {
+    if (!hole || opponents === 0) return null;
+    const styles = Object.fromEntries(snap.players.map((p) => [p.id, p.personality?.style]));
+    return {
+      range: rangeEquity(view, HERO_ID, styles).equity,
+      random: estimateEquity(hole, view.board, opponents, RANGE_ITERATIONS).equity,
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!hole || !eq) return null;
   const made = view.board.length >= 3 ? describeHand(evaluate([...hole, ...view.board])).split(' (')[0] : null;
   const la = view.legal;
   const need = la?.canCall ? la.callAmount / (view.pot + la.callAmount) : null;
-  const pct = Math.round(eq.equity * 100);
+  const pct = Math.round(eq.range * 100);
   // A "fair share" line: with N opponents an average hand wins 1/(N+1) of the time.
   const fair = 1 / (opponents + 1);
   return (
     <div className="hint">
       <div className="hint-top">
         <span className="hint-made">{made ?? classLabel(hole)}</span>
-        <b className={eq.equity >= fair ? 'good' : 'bad'}>{pct}%</b>
+        <b className={eq.range >= fair ? 'good' : 'bad'}>{pct}%</b>
       </div>
-      <div className="hint-meter" title="Your equity; the gold line is what a call needs">
+      <div className="hint-meter" title="Your equity vs their likely ranges; the gold line is what a call needs">
         <div className="hint-fill" style={{ width: `${pct}%` }} />
         <div className="hint-fair" style={{ left: `${fair * 100}%` }} />
         {need !== null && <div className="hint-need" style={{ left: `${need * 100}%` }} />}
       </div>
       <div className="hint-sub">
-        <Term k="Equity">Equity</Term> vs {opponents} random {opponents === 1 ? 'hand' : 'hands'}
+        <Term k="Equity">Equity</Term> vs likely <Term k="Range">ranges</Term> · {Math.round(eq.random * 100)}% vs random
         {need !== null && (
-          <span className={eq.equity >= need ? 'good' : 'bad'}>
+          <span className={eq.range >= need ? 'good' : 'bad'}>
             {' '}· call needs {Math.round(need * 100)}% <HelpQ k="Pot odds" />
           </span>
         )}
@@ -344,7 +362,7 @@ function SettingsModal({ prefs, onChange, onClose }: { prefs: Preferences; onCha
         {toggle('sound', 'Sound effects')}
         {toggle('autoDeal', 'Auto-deal the next hand')}
         {toggle('fourColor', 'Four-color deck', 'Clubs green, diamonds blue: flushes are easier to spot.')}
-        {toggle('hints', <>Hand-strength hint (<Term k="Equity">equity</Term>)</>, 'Shows your made hand, equity vs random hands and the price of a call.')}
+        {toggle('hints', <>Hand-strength hint (<Term k="Equity">equity</Term>)</>, 'Shows your made hand, your equity against opponents’ likely ranges (the same number the coach uses), equity against random hands, and the price of a call.')}
         {toggle('showLosers', <>Show my losing hands at <Term k="Showdown">showdown</Term></>, 'Off: you muck automatically when beaten.')}
         {toggle('revealAfterHand', 'Training: reveal bot cards in hand history', 'Not realistic, but useful for learning what opponents had. Applies to future hands.')}
         <div className="modal-foot">

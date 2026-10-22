@@ -3,12 +3,13 @@ import { HERO_ID, LocalTable, type Snapshot } from '../src/host/table';
 import { DEFAULT_SETTINGS, sngBlinds } from '../src/host/settings';
 
 // Run the table host with fake timers; you (the hero) always check or call.
-function drive(table: LocalTable, until: (s: Snapshot) => boolean, maxSteps = 200000) {
+function drive(table: LocalTable, until: (s: Snapshot) => boolean, maxSteps = 200000, foldFirst = false) {
   for (let i = 0; i < maxSteps; i++) {
     const s = table.getSnapshot();
     if (until(s)) return s;
     if (s.view?.legal) {
-      table.act(s.view.legal.canCheck ? { type: 'check' } : { type: 'call' });
+      const la = s.view.legal;
+      table.act(la.canCheck ? { type: 'check' } : foldFirst && la.canFold ? { type: 'fold' } : { type: 'call' });
     } else if (s.status === 'hand-over') {
       table.nextHand();
     } else if (s.status === 'need-rebuy') {
@@ -65,7 +66,7 @@ describe('LocalTable host', () => {
       if (s.view) seenBlinds.add(s.view.config.bigBlind);
       if (s.status !== 'playing') expect(totalChips(s)).toBe(1200);
       return s.status === 'sng-over';
-    });
+    }, 200000, true); // folding keeps you alive long enough for the blinds to rise
     expect(s.sngResult).not.toBeNull();
     const places = s.players.filter((p) => p.finish !== null).map((p) => p.finish!);
     expect(new Set(places).size).toBe(places.length);

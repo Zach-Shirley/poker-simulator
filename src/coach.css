@@ -126,3 +126,17 @@
 .rp-log .log-line.current { background: rgba(240, 195, 106, 0.14); outline: 1px solid rgba(240, 195, 106, 0.4); }
 .h-replay { float: right; padding: 3px 10px; font-size: 12px; }
 @media (max-width: 960px) { .rp-main { grid-template-columns: 1fr; } }
+
+/* Mistake review */
+.mr-main { display: grid; grid-template-columns: 1fr 360px; gap: 18px; }
+.mr-table { height: min(60vh, 540px); display: flex; }
+.mr-table .table-wrap { min-height: 0; margin: 30px 60px 44px; }
+.mr-side { display: flex; flex-direction: column; gap: 12px; }
+.mr-q { font-size: 15px; margin-top: 4px; }
+.mr-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.mr-verdict { font-weight: 800; font-size: 15px; }
+.mr-verdict.good { color: var(--good); }
+.mr-verdict.bad { color: var(--bad); }
+.mr-learned { color: var(--gold); font-weight: 700; }
+.mr-did { color: var(--muted); font-size: 13px; }
+@media (max-width: 960px) { .mr-main { grid-template-columns: 1fr; } }

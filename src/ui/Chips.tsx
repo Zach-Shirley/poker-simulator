@@ -31,7 +31,7 @@ const MAX_PER_STACK = 10;
  */
 export function ChipStack({ amount, size = 'sm', label = true, className = '', style }: {
   amount: number;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
   label?: boolean;
   className?: string;
   style?: CSSProperties;

@@ -133,6 +133,9 @@ export function Table({ snap }: Props) {
                 ))}
                 {p?.mucked && <div className="muck-tag">Mucked</div>}
               </div>
+              {!tp.busted && (p ? p.stack : tp.stack) > 0 && (
+                <ChipStack amount={p ? p.stack : tp.stack} size="xs" label={false} className="seat-stack" key={`st-${p ? p.stack : tp.stack}`} />
+              )}
               <div className={`plate ${thinking ? 'thinking' : ''}`}>
                 <div className="plate-top">
                   <span className="pname">{tp.name}</span>
@@ -161,7 +164,13 @@ export function Table({ snap }: Props) {
               )}
             </div>
             {p && p.committed > 0 && !complete && (
-              <ChipStack amount={p.committed} className="bet" style={{ left: `${g.bx}%`, top: `${g.by}%` }} key={`${view!.street}-${p.committed}`} />
+              // New chips slide out from the player's stack to their betting spot.
+              <ChipStack
+                amount={p.committed}
+                className="bet bet-fly"
+                style={{ left: `${g.bx}%`, top: `${g.by}%`, '--from-x': `${g.x}%`, '--from-y': `${g.y}%` } as React.CSSProperties}
+                key={`${view!.street}-${p.committed}`}
+              />
             )}
             {won && (winnings[tp.id] ?? 0) > 0 && (
               // The pot slides from the middle to each winner.

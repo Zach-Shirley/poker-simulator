@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Personality } from '../bots/bot';
-import { buildReplay } from '../coach/replay';
+import { buildReplay, type Replay, type ReplayStep } from '../coach/replay';
 import type { HandRecord } from '../host/history';
 import { HERO_ID, type Snapshot, type TablePlayer } from '../host/table';
 import type { Preferences } from '../host/settings';
@@ -15,6 +15,18 @@ function pickOf(text: string): Pick {
   if (text.includes('fold')) return 'fold';
   if (text.includes('check') || text.includes('call')) return 'call';
   return 'raise';
+}
+
+/** A table snapshot the normal table component can draw for one replay step. */
+export function replaySnap(replay: Replay, step: ReplayStep, prefs: Preferences): Snapshot {
+  const players: TablePlayer[] = replay.order.map((p, seat) => ({
+    id: p.id, name: p.isHero ? 'You' : p.name, seat,
+    stack: step.view.players.find((q) => q.id === p.id)!.stack,
+    isHuman: p.isHero,
+    personality: p.style ? ({ style: p.style } as Personality) : null,
+    busted: false, finish: null,
+  }));
+  return { settings: { seats: players.length, difficulty: 'medium' }, prefs, players, view: step.view, thinkingId: null } as unknown as Snapshot;
 }
 
 /** Step through a finished hand on the table, with the coach's notes on your decisions. */
@@ -61,17 +73,7 @@ export function Replayer({ record, prefs, onClose }: { record: HandRecord; prefs
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // A table snapshot the normal table component can draw.
-  const snap = useMemo(() => {
-    const players: TablePlayer[] = replay.order.map((p, seat) => ({
-      id: p.id, name: p.isHero ? 'You' : p.name, seat,
-      stack: step.view.players.find((q) => q.id === p.id)!.stack,
-      isHuman: p.isHero,
-      personality: p.style ? ({ style: p.style } as Personality) : null,
-      busted: false, finish: null,
-    }));
-    return { settings: { seats: players.length, difficulty: 'medium' }, prefs, players, view: step.view, thinkingId: null } as unknown as Snapshot;
-  }, [replay, step, prefs]);
+  const snap = useMemo(() => replaySnap(replay, step, prefs), [replay, step, prefs]);
 
   const lines = describeEvents(record.events, (id) => (id === HERO_ID ? 'You' : record.players.find((p) => p.id === id)?.name ?? id));
   const decision = step.heroDecision;

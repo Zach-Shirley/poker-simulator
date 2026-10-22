@@ -46,7 +46,7 @@ const entries: GlossaryEntry[] = [
   { term: 'No-Limit', short: 'You may bet any amount up to everything in front of you, at any time.' },
   { term: 'Stack', short: 'The chips a player has in front of them.' },
   { term: 'Pot odds', short: 'The price of a call versus the pot. Calling 50 into a pot of 150 means risking 50 to win 200: you need to win 25% of the time.' },
-  { term: 'Equity', short: 'Your share of the pot if all the cards were dealt out right now. 60% equity means you win about 60% of the time.', more: 'The hint estimates equity against random hands. Real opponents do not hold random hands, especially when they bet big, so treat it as a rough floor or ceiling, not the truth.' },
+  { term: 'Equity', short: 'Your share of the pot if all the cards were dealt out right now. 60% equity means you win about 60% of the time.', more: 'The hint and the coach estimate it against each opponent’s likely range (what their seat, style and bets suggest). The smaller "vs random" number assumes they could hold any two cards, which overrates your hand when someone bets big.' },
   { term: 'VPIP', short: 'Voluntarily put money in pot: how often you call or raise before the flop (blinds don\'t count). Solid players are around 20-28% at 6 seats.' },
   { term: 'PFR', short: 'Preflop raise: how often you raise before the flop. Close to VPIP means aggressive; far below means you call a lot.' },
   { term: 'Cash game', short: 'Chips represent fixed value, blinds never change and you can rebuy when you run out.' },

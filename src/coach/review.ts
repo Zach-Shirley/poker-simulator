@@ -2,36 +2,60 @@ import type { Card } from '../engine/cards';
 import type { PlayerAction } from '../engine/types';
 import type { TableView } from '../engine/view';
 import { gradePreflop, preflopSpot, type Grade, type Verdict } from './preflop';
-import { breakdown, combosFor, DEFAULT_STYLE, equityVsRanges, narrow, preflopRead, STYLE_MODELS, type WeightedCombo } from './villain';
+import { seededRandomInt } from '../engine/deck';
+import { breakdown, combosFor, DEFAULT_STYLE, equityVsRanges, narrow, preflopRead, STYLE_MODELS } from './villain';
 
-/**
- * Grade one of your decisions, using only what you could see at the time:
- * your cards, the board, the bets, and each opponent's seat, visible play
- * style and actions. Never their hole cards.
- */
-export function gradeDecision(view: TableView, heroId: string, action: PlayerAction, styles: Record<string, string | undefined>, iterations = 2500): Grade {
+/** Iterations for every range-equity estimate, so the hint and the coach always agree. */
+export const RANGE_ITERATIONS = 3000;
+
+/** Each opponent still in the hand, with their estimated range right now. */
+export function readRanges(view: TableView, heroId: string, styles: Record<string, string | undefined>) {
   const me = view.players.find((p) => p.id === heroId)!;
-  const hole = me.hole as Card[];
-  const la = view.legal!;
-  const toCall = la.callAmount;
-  if (view.street === 'preflop') return gradePreflop(preflopSpot(view, heroId), hole, action.type, toCall);
-
   const n = view.players.length;
   const btn = view.players.findIndex((p) => p.id === view.buttonId);
   const bbIdx = n === 2 ? (btn + 1) % 2 : (btn + 2) % n;
   const order = Array.from({ length: n }, (_, k) => (bbIdx + 1 + k) % n);
-  const dead = new Set<Card>([...hole, ...view.board]);
-  const opps = view.players.filter((p) => p.id !== heroId && !p.folded);
-
-  const reads = opps.map((p) => {
+  const dead = new Set<Card>([...(me.hole as Card[]), ...view.board]);
+  return view.players.filter((p) => p.id !== heroId && !p.folded).map((p) => {
     const idx = view.players.indexOf(p);
     const style = STYLE_MODELS[styles[p.id] ?? ''] ?? DEFAULT_STYLE;
     const read = preflopRead(view.events, p.id, n - 1 - order.indexOf(idx), idx === bbIdx, n === 2, style);
     const narrowed = narrow(combosFor(read, dead), view.events, p.id, view.events.length, style);
     return { p, style: styles[p.id], read, combos: narrowed.combos, notes: narrowed.notes };
   });
-  const ranges: WeightedCombo[][] = reads.map((r) => r.combos);
-  const eq = equityVsRanges(hole, view.board, ranges, iterations);
+}
+
+/**
+ * Your equity against everyone's likely ranges at this moment. The random
+ * stream is seeded from the situation, so the same spot always gives the
+ * same number (the hint and the coach show identical values).
+ */
+export function rangeEquity(view: TableView, heroId: string, styles: Record<string, string | undefined>) {
+  const me = view.players.find((p) => p.id === heroId)!;
+  const hole = me.hole as Card[];
+  const reads = readRanges(view, heroId, styles);
+  let seed = view.handNumber * 7919 + view.events.length * 104729;
+  for (const c of [...hole, ...view.board]) seed = (seed * 31 + c + 1) >>> 0;
+  const r = seededRandomInt(seed);
+  const rand = () => r(1 << 30) / (1 << 30);
+  const equity = reads.length ? equityVsRanges(hole, view.board, reads.map((x) => x.combos), RANGE_ITERATIONS, rand) : 1;
+  return { equity, reads };
+}
+
+/**
+ * Grade one of your decisions, using only what you could see at the time:
+ * your cards, the board, the bets, and each opponent's seat, visible play
+ * style and actions. Never their hole cards.
+ */
+export function gradeDecision(view: TableView, heroId: string, action: PlayerAction, styles: Record<string, string | undefined>): Grade {
+  const me = view.players.find((p) => p.id === heroId)!;
+  const hole = me.hole as Card[];
+  const la = view.legal!;
+  const toCall = la.callAmount;
+  if (view.street === 'preflop') return gradePreflop(preflopSpot(view, heroId), hole, action.type, toCall);
+
+  const { equity: eq, reads } = rangeEquity(view, heroId, styles);
+  const opps = reads.map((r) => r.p);
   const potBefore = view.pot;
   const need = toCall > 0 ? toCall / (potBefore + toCall) : 0;
   // Draws can win more later (implied odds) on the flop and turn.
@@ -54,6 +78,7 @@ export function gradeDecision(view: TableView, heroId: string, action: PlayerAct
 
   const t = action.type;
   let verdict: Verdict = 'good';
+  let better: Grade['better'];
   let title = 'Good';
   let detail = '';
   const actionName = t === 'raise' || t === 'bet' ? (toCall > 0 ? 'raise' : 'bet') : t;
@@ -66,32 +91,32 @@ export function gradeDecision(view: TableView, heroId: string, action: PlayerAct
     const need2 = Math.max(0, need - slack);
     const head = `You needed ${pct(need)} equity to call (${toCall} into ${potBefore}). Against ${vsWhat} you had about ${pct(eq)}.`;
     if (t === 'fold') {
-      if (eq >= need2 + 0.08) { verdict = 'mistake'; title = 'Folded too much equity'; detail = `${head} That's enough to call profitably.`; }
-      else if (eq >= need2) { verdict = 'minor'; title = 'Close: a call was slightly better'; detail = head; }
+      if (eq >= need2 + 0.08) { better = 'call'; verdict = 'mistake'; title = 'Folded too much equity'; detail = `${head} That's enough to call profitably.`; }
+      else if (eq >= need2) { better = 'call'; verdict = 'minor'; title = 'Close: a call was slightly better'; detail = head; }
       else detail = `${head} Folding saves chips. Good discipline.`;
     } else if (t === 'call') {
-      if (eq < need2 - 0.08) { verdict = 'mistake'; title = 'Loose call'; detail = `${head} Calls like this lose chips over time; fold unless you have a strong read.`; }
-      else if (eq < need2) { verdict = 'minor'; title = 'Slightly loose call'; detail = head; }
-      else if (eq > 0.66) { verdict = 'ok'; title = 'Fine, but raising was possible'; detail = `${head} You're well ahead of their range; raising gets more chips in while you're ahead.`; }
+      if (eq < need2 - 0.08) { better = 'fold'; verdict = 'mistake'; title = 'Loose call'; detail = `${head} Calls like this lose chips over time; fold unless you have a strong read.`; }
+      else if (eq < need2) { better = 'fold'; verdict = 'minor'; title = 'Slightly loose call'; detail = head; }
+      else if (eq > 0.66) { better = 'raise'; verdict = 'ok'; title = 'Fine, but raising was possible'; detail = `${head} You're well ahead of their range; raising gets more chips in while you're ahead.`; }
       else detail = `${head} Calling is right.`;
     } else {
       if (eq >= 0.58) detail = `Raising for value: about ${pct(eq)} against ${vsWhat}.`;
       else if (eq < 0.35) {
-        if (station) { verdict = 'mistake'; title = 'Bluffing a calling station'; detail = `Only ${pct(eq)} equity, and a calling station rarely folds. Bluff players who can fold.`; }
+        if (station) { better = 'call'; verdict = 'mistake'; title = 'Bluffing a calling station'; detail = `Only ${pct(eq)} equity, and a calling station rarely folds. Bluff players who can fold.`; }
         else { verdict = 'ok'; title = 'Bluff-raise'; detail = `About ${pct(eq)} equity, so this works only if they fold often. A risky, occasional play.`; }
-      } else { verdict = 'minor'; title = 'Raise with a medium hand'; detail = `About ${pct(eq)} equity. Raising a medium-strength hand often folds out worse and gets called by better; calling is usually best.`; }
+      } else { better = 'call'; verdict = 'minor'; title = 'Raise with a medium hand'; detail = `About ${pct(eq)} equity. Raising a medium-strength hand often folds out worse and gets called by better; calling is usually best.`; }
     }
   } else {
     if (t === 'check') {
-      if (eq >= 0.68 && opps.length <= 2) { verdict = 'minor'; title = 'Missed value'; detail = `You had about ${pct(eq)} against ${vsWhat}. Bet strong hands so worse hands pay you.`; }
+      if (eq >= 0.68 && opps.length <= 2) { better = 'raise'; verdict = 'minor'; title = 'Missed value'; detail = `You had about ${pct(eq)} against ${vsWhat}. Bet strong hands so worse hands pay you.`; }
       else detail = eq < 0.15 ? `You have very little here (about ${pct(eq)}). Checking is right.` : `Checking with about ${pct(eq)} equity is reasonable.`;
     } else {
       if (eq >= 0.55) detail = `Value bet: about ${pct(eq)} against ${vsWhat}.`;
       else if (eq >= 0.35) { verdict = 'ok'; title = 'Thin bet'; detail = `About ${pct(eq)} equity: a thin bet. Fine against players who call too much, risky against strong ones.`; }
-      else if (opps.length >= 2) { verdict = 'minor'; title = 'Multi-way bluff'; detail = `About ${pct(eq)} equity against ${opps.length} opponents. Bluffs rarely work multi-way: someone usually calls.`; }
-      else if (station) { verdict = 'mistake'; title = 'Bluffing a calling station'; detail = `About ${pct(eq)} equity, and calling stations rarely fold. Bet your good hands against them instead.`; }
+      else if (opps.length >= 2) { better = 'check'; verdict = 'minor'; title = 'Multi-way bluff'; detail = `About ${pct(eq)} equity against ${opps.length} opponents. Bluffs rarely work multi-way: someone usually calls.`; }
+      else if (station) { better = 'check'; verdict = 'mistake'; title = 'Bluffing a calling station'; detail = `About ${pct(eq)} equity, and calling stations rarely fold. Bet your good hands against them instead.`; }
       else { verdict = 'ok'; title = 'Bluff'; detail = `About ${pct(eq)} equity, so this needs folds. Fine sometimes, best with a draw or on scary boards.`; }
     }
   }
-  return { street: view.street, verdict, title, action: actionName, detail, equity: eq, need: toCall > 0 ? need : undefined, rangeNote, breakdown: bd, vs: main?.p.name };
+  return { street: view.street, verdict, title, action: actionName, detail, equity: eq, need: toCall > 0 ? need : undefined, rangeNote, breakdown: bd, vs: main?.p.name, better };
 }
