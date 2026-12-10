@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { Card as CardT } from '../engine/cards';
 import { describeHand, evaluate } from '../engine/evaluator';
 import { estimateEquity } from '../bots/equity';
+import { potForCall } from '../engine/view';
+import { usePhone } from './usePhone';
 import { rangeEquity, RANGE_ITERATIONS } from '../coach/review';
 import { HERO_ID, LocalTable, hasSavedSession, type Snapshot } from '../host/table';
 import { DEFAULT_PREFS, DEFAULT_SETTINGS, loadJSON, saveJSON, type GameSettings, type Preferences } from '../host/settings';
@@ -62,11 +64,12 @@ export function App() {
 function Setup({ settings: s, onChange, canResume, onStart, onTrainer, onMistakes }: {
   settings: GameSettings; onChange: (s: GameSettings) => void; canResume: boolean; onStart: (resume: boolean) => void; onTrainer: () => void; onMistakes: () => void;
 }) {
+  const phone = usePhone();
   const mistakeCount = useMemo(() => { backfillFromHistory(); return loadMistakes().length; }, []);
   const set = <K extends keyof GameSettings>(k: K, v: GameSettings[K]) => onChange({ ...s, [k]: v });
   return (
     <div className="setup">
-      <DemoTable prefs={loadJSON('poker.prefs.v1', DEFAULT_PREFS)} />
+      {!phone && <DemoTable prefs={loadJSON('poker.prefs.v1', DEFAULT_PREFS)} />}
       <div className="setup-card">
         <h1>
           <span className="suit-mark">♠</span> Poker Simulator
@@ -149,6 +152,7 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('.trainer-back, .modal-back')) return;
+      if (e.repeat) return;
       if (snap.status === 'hand-over' && (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !(e.target instanceof HTMLInputElement)))) table.nextHand();
     };
     window.addEventListener('keydown', onKey);
@@ -183,7 +187,7 @@ function Game({ table, onQuit, onRestart }: { table: LocalTable; onQuit: () => v
           </div>
           <button className="icon-btn" onClick={() => { table.holdAutoDeal(); setShowTrainer(true); }}>Trainer</button>
           <button className="icon-btn" onClick={() => setShowSettings(true)}>Settings</button>
-          <button className="icon-btn" onClick={onQuit}>Leave table</button>
+          <button className="icon-btn" onClick={onQuit}>Leave<span className="wide-only"> table</span></button>
         </div>
       </header>
 
@@ -302,7 +306,8 @@ function HintPanel({ snap }: { snap: Snapshot }) {
   const me = view.players.find((p) => p.id === HERO_ID);
   const hole = me && !me.folded && me.hole.every((c) => c !== null) ? (me.hole as CardT[]) : null;
   const opponents = view.players.filter((p) => p.id !== HERO_ID && !p.folded).length;
-  const key = hole ? `${view.handNumber}|${hole.join()}|${view.board.join()}|${view.events.length}` : '';
+  // Exact on your turn; while others act, only refresh when a card lands or someone folds.
+  const key = hole ? `${view.handNumber}|${hole.join()}|${view.board.join()}|${view.legal ? view.events.length : `w${opponents}`}` : '';
   // Same calculation, iterations and random seed as the coach, so the numbers always match.
   const eq = useMemo(() => {
     if (!hole || opponents === 0) return null;
@@ -315,7 +320,7 @@ function HintPanel({ snap }: { snap: Snapshot }) {
   if (!hole || !eq) return null;
   const made = view.board.length >= 3 ? describeHand(evaluate([...hole, ...view.board])).split(' (')[0] : null;
   const la = view.legal;
-  const need = la?.canCall ? la.callAmount / (view.pot + la.callAmount) : null;
+  const need = la?.canCall ? la.callAmount / (potForCall(view, HERO_ID) + la.callAmount) : null;
   const pct = Math.round(eq.range * 100);
   // A "fair share" line: with N opponents an average hand wins 1/(N+1) of the time.
   const fair = 1 / (opponents + 1);

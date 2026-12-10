@@ -13,15 +13,15 @@ export function GradeCard({ g, compact = false }: { g: Grade; compact?: boolean 
   const [open, setOpen] = useState(!compact);
   const hasMore = g.equity !== undefined || g.rangeNote || g.breakdown;
   return (
-    <div className={`grade v-${g.verdict}`}>
+    <div className={`grade v-${g.verdict} ${open ? 'open' : ''}`}>
       <div className="grade-head">
         <span className="grade-pill">{VERDICT_LABEL[g.verdict]}</span>
         <span className="grade-where">
           {STREET_LABEL[g.street]} · you {g.action}
         </span>
         <span className="grade-title">{g.title !== 'Good' ? g.title : ''}</span>
-        {compact && hasMore && (
-          <button className="link-btn" onClick={() => setOpen((o) => !o)}>
+        {compact && (
+          <button className={`link-btn ${hasMore ? '' : 'phone-only'}`} onClick={() => setOpen((o) => !o)}>
             {open ? 'less' : 'why?'}
           </button>
         )}
@@ -62,7 +62,14 @@ export function GradeCard({ g, compact = false }: { g: Grade; compact?: boolean 
 /** Latest coach note during play. */
 export function CoachStrip({ grades }: { grades: Grade[] }) {
   const g = grades[grades.length - 1];
-  if (!g) return null;
+  if (!g) {
+    return (
+      <div className="coach-strip">
+        <span className="coach-label">Coach</span>
+        <span className="muted small">Make a decision and I'll grade it here.</span>
+      </div>
+    );
+  }
   return (
     <div className="coach-strip">
       <span className="coach-label">Coach</span>

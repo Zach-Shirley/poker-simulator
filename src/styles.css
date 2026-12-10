@@ -163,8 +163,9 @@ kbd {
 .pot b { color: var(--gold); font-size: 16px; margin-left: 4px; }
 .pot-sub { font-size: 12px; }
 
+/* Out of the flow, so showing the result never shoves the board around. */
 .winner-banner {
-  display: flex; flex-direction: column; gap: 6px; align-items: center;
+  position: absolute; top: calc(50% + 80px); z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: center;
   animation: rise 0.35s ease-out;
 }
 .wb-row {
@@ -431,17 +432,18 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .plate { padding: 6px 10px 5px; }
   .pstyle { font-size: 9.5px; margin-top: 0; }
 }
-/* Phones: one-column home card, wrapping top bar with icon-only eye toggles. */
-@media (max-width: 600px) {
-  .setup { padding: 12px; place-items: start center; }
-  .setup-card { padding: 20px 16px; border-radius: 18px; min-width: 0; }
-  .setup h1 { font-size: 26px; }
-  .mode-pick, .form-grid { grid-template-columns: 1fr; }
-  .form-grid input, .form-grid select { width: 100%; min-width: 0; }
-  .setup-actions .btn { flex: 1 1 auto; }
-  .topbar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
-  .tb-actions { flex-wrap: wrap; gap: 6px; width: 100%; justify-content: flex-end; }
-  .eye-btn span { display: none; }
-  .tb-actions .icon-btn { padding: 6px 9px; font-size: 12.5px; }
-  .term-q { width: 18px; height: 18px; }
+
+/* Keep the controls the same height between turns so the table doesn't jump. */
+.control-row { min-height: 124px; }
+.coach-strip { min-height: 59px; }
+.phone-only { display: none; }
+@media (pointer: coarse) {
+  .term-q { position: relative; }
+  .term-q::after { content: ''; position: absolute; inset: -10px; }
+  kbd { display: none; }
+}
+@media (min-width: 601px) and (max-height: 820px) {
+  /* The banner already says the pot, so it takes the pot's place. */
+  .felt:has(.winner-banner) .pot { display: none; }
+  .winner-banner { top: calc(50% + 42px); }
 }

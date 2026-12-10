@@ -7,6 +7,7 @@ import { HERO_ID } from '../host/table';
 import { Card } from './Card';
 import { ChipStack } from './Chips';
 import { Term } from './Term';
+import { usePhone } from './usePhone';
 import { chips, seatLabels } from './format';
 
 interface SeatGeom {
@@ -17,14 +18,16 @@ interface SeatGeom {
 }
 
 /** Seats around an ellipse, you at the bottom, then clockwise (to your left). */
-function geometry(n: number): SeatGeom[] {
+function geometry(n: number, phone: boolean): SeatGeom[] {
+  // Phones pull the seats in from the edges; the upright table gives them room vertically instead.
+  const [rx, ry, bxr, byr] = phone ? [37, 45, 19, 24] : [46, 43, 29, 25];
   return Array.from({ length: n }, (_, i) => {
     const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
-    const x = 50 + 46 * Math.cos(a);
-    const y = 50 + 43 * Math.sin(a);
+    const x = 50 + rx * Math.cos(a);
+    const y = 50 + ry * (phone ? Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.75 : Math.sin(a));
     // Bets sit between the seat and the center.
-    const bx = 50 + 29 * Math.cos(a);
-    const by = 50 + 25 * Math.sin(a);
+    const bx = 50 + bxr * Math.cos(a);
+    const by = 50 + byr * Math.sin(a);
     return { x, y, bx, by };
   });
 }
@@ -35,7 +38,8 @@ interface Props {
 
 export function Table({ snap }: Props) {
   const { view, players: tablePlayers, prefs } = snap;
-  const geo = useMemo(() => geometry(snap.settings.seats), [snap.settings.seats]);
+  const phone = usePhone();
+  const geo = useMemo(() => geometry(snap.settings.seats, phone), [snap.settings.seats, phone]);
   const labels = view ? seatLabels(view.events) : {};
   const complete = view?.phase === 'complete';
   const results = complete ? view!.results ?? [] : [];

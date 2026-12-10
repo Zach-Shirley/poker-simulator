@@ -63,6 +63,16 @@ export interface TableView {
   results: PotResult[] | null;
 }
 
+/**
+ * The pot a call would play for. Chips beyond what the caller can match go
+ * back or into a side pot they can't win, so they don't count toward the price.
+ */
+export function potForCall(view: TableView, id: string): number {
+  const me = view.players.find((p) => p.id === id)!;
+  const cap = me.total + (view.legal?.callAmount ?? 0);
+  return view.players.reduce((a, p) => a + Math.min(p.total, cap), 0);
+}
+
 export function viewFor(s: HandState, viewerId: string | null, revealAll = false): TableView {
   const labels = positionLabels(s.players.length, s.buttonIdx);
   const toActId = s.toAct === null ? null : s.players[s.toAct].id;

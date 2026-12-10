@@ -84,6 +84,8 @@ export interface PreflopSpot {
   openerEarly?: boolean;
   limpers: number;
   callers: number;
+  /** The bet you face, in big blinds. */
+  betBB: number;
   /** Effective stack in big blinds. */
   effBB: number;
   /** Plain-English description of what happened before you. */
@@ -145,8 +147,9 @@ export function preflopSpot(view: TableView, heroId: string): PreflopSpot {
     openerEarly: opener ? behindOf(opener.id) >= 5 : undefined,
     limpers,
     callers,
+    betBB: view.currentBet / bb,
     effBB: eff / bb,
-    story: parts.length ? parts.join(', ') : 'Everyone folds to you',
+    story: parts.length ? parts.join(', ') : `You're first to act`,
   };
 }
 
@@ -224,6 +227,10 @@ export function advise(spot: PreflopSpot, h: HandClass): PreflopAdvice {
       return { ...p, borderline: false, reason: p.rec === 'raise' ? `Raise ${className(h)} to punish the limp. Limpers usually hold weak hands.` : p.rec === 'call' ? `${className(h)} plays well cheaply in a multi-way pot: calling behind is fine.` : `${className(h)} is not worth playing here. Fold rather than join a crowded pot.` };
     }
     case 'vs-open': {
+      if (spot.betBB >= 8) {
+        const p = pick(range(COLD_3BET.raise), range(COLD_3BET.call), `Facing a huge raise from ${spot.openerPos}`);
+        return { ...p, borderline: false, reason: p.rec === 'fold' ? `Against a raise this big (${Math.round(spot.betBB)} big blinds), only premium hands continue. Fold ${className(h)}.` : `${className(h)} is one of the few hands worth playing against a raise this big.` };
+      }
       const set = spot.isBB ? (spot.openerEarly ? VS_OPEN.bbEarly : VS_OPEN.bbLate) : spot.openerEarly ? VS_OPEN.early : VS_OPEN.late;
       const raise = range(set.raise);
       // Extra callers make speculative calls less attractive outside the big blind.
@@ -281,9 +288,11 @@ export interface Grade {
 
 const PREMIUM = parseRange('QQ+, AKs, AKo');
 
-export function gradePreflop(spot: PreflopSpot, hole: Card[], action: ActionType, toCall: number): Grade {
+export function gradePreflop(spot: PreflopSpot, hole: Card[], action: ActionType, toCall: number, canRaise = true): Grade {
   const h = classOf(hole[0], hole[1]);
-  const a = advise(spot, h);
+  let a = advise(spot, h);
+  // When raising isn't possible (everyone is all-in), a raising hand simply calls.
+  if (a.rec === 'raise' && !canRaise) a = { ...a, rec: 'call', reason: `${className(h)} is strong enough to continue here.` };
   const did: Rec = action === 'fold' ? 'fold' : action === 'check' ? 'check' : action === 'call' ? 'call' : 'raise';
   const actionText = did === 'call' && toCall > 0 && (spot.kind === 'unopened' || spot.kind === 'limped') && !spot.isBB ? 'limp' : did;
   const recText = a.rec === 'raise' ? (spot.kind === 'unopened' ? 'raise' : spot.kind === 'limped' ? 'raise' : spot.kind === 'vs-open' ? '3-bet' : 're-raise') : a.rec;

@@ -1,6 +1,6 @@
 import type { Card } from '../engine/cards';
 import type { PlayerAction } from '../engine/types';
-import type { TableView } from '../engine/view';
+import { potForCall, type TableView } from '../engine/view';
 import { chenScore, estimateEquity } from './equity';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
@@ -51,6 +51,7 @@ export function decide({ view, personality: P, difficulty, rand = Math.random }:
   const bb = view.config.bigBlind;
   const pot = view.pot;
   const toCall = la.callAmount;
+  const callPot = potForCall(view, me.id);
   const opponents = view.players.filter((p) => p.id !== me.id && !p.folded).length;
   const noise = NOISE[difficulty];
 
@@ -102,13 +103,13 @@ export function decide({ view, personality: P, difficulty, rand = Math.random }:
       return raiseTo(view.currentBet * (2.8 + rand() * 0.6));
     }
     if (score >= callNeed && toCall <= me.stack) return call();
-    if (score >= callNeed - 1.5 && toCall / (pot + toCall) < 0.25) return call();
+    if (score >= callNeed - 1.5 && toCall / (callPot + toCall) < 0.25) return call();
     return la.canCheck ? { type: 'check' } : { type: 'fold' };
   }
 
   // Postflop: equity versus random hands, discounted when facing heavy betting.
   const eq = estimateEquity(hole, view.board, opponents, ITERATIONS[difficulty], rand).equity;
-  const betFrac = pot > 0 ? toCall / pot : 0;
+  const betFrac = callPot > 0 ? toCall / callPot : 0;
   const readDiscount = difficulty === 'easy' ? 0 : Math.min(0.25, betFrac * (difficulty === 'hard' ? 0.25 : 0.15));
   const adj = eq - readDiscount;
   const strong = 0.55 + 0.1 * (opponents - 1) * 0.5;
@@ -118,7 +119,7 @@ export function decide({ view, personality: P, difficulty, rand = Math.random }:
     if (adj < 0.35 && opponents <= 2 && rand() < P.bluff) return raiseTo(pot * (0.4 + rand() * 0.3));
     return { type: 'check' };
   }
-  const potOdds = toCall / (pot + toCall);
+  const potOdds = toCall / (callPot + toCall);
   if (adj > strong + 0.15 && rand() < P.aggression) return raiseTo(view.currentBet * 2.5 + pot * 0.3);
   const margin = 0.04 - P.stickiness * 0.08;
   if (adj > potOdds + margin) return call();

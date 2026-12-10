@@ -1,6 +1,7 @@
 import type { Card } from '../engine/cards';
 import type { PlayerAction } from '../engine/types';
-import type { TableView } from '../engine/view';
+import { potForCall, type TableView } from '../engine/view';
+import { estimateEquity } from '../bots/equity';
 import { gradePreflop, preflopSpot, type Grade, type Verdict } from './preflop';
 import { seededRandomInt } from '../engine/deck';
 import { breakdown, combosFor, DEFAULT_STYLE, equityVsRanges, narrow, preflopRead, STYLE_MODELS } from './villain';
@@ -25,6 +26,8 @@ export function readRanges(view: TableView, heroId: string, styles: Record<strin
   });
 }
 
+let lastEquity: { key: string; value: { equity: number; reads: ReturnType<typeof readRanges> } } | null = null;
+
 /**
  * Your equity against everyone's likely ranges at this moment. The random
  * stream is seeded from the situation, so the same spot always gives the
@@ -33,13 +36,19 @@ export function readRanges(view: TableView, heroId: string, styles: Record<strin
 export function rangeEquity(view: TableView, heroId: string, styles: Record<string, string | undefined>) {
   const me = view.players.find((p) => p.id === heroId)!;
   const hole = me.hole as Card[];
+  // The hint and the coach ask about the same moment; work it out once.
+  const key = JSON.stringify([view.handNumber, hole, view.board, view.events.length, view.players.map((p) => p.id + p.folded)]);
+  if (lastEquity?.key === key) return lastEquity.value;
   const reads = readRanges(view, heroId, styles);
   let seed = view.handNumber * 7919 + view.events.length * 104729;
   for (const c of [...hole, ...view.board]) seed = (seed * 31 + c + 1) >>> 0;
   const r = seededRandomInt(seed);
   const rand = () => r(1 << 30) / (1 << 30);
   const equity = reads.length ? equityVsRanges(hole, view.board, reads.map((x) => x.combos), RANGE_ITERATIONS, rand) : 1;
-  return { equity, reads };
+  // If a range can't be sampled, fall back to random hands rather than no answer.
+  const value = { equity: Number.isNaN(equity) ? estimateEquity(hole, view.board, reads.length, RANGE_ITERATIONS, rand).equity : equity, reads };
+  lastEquity = { key, value };
+  return value;
 }
 
 /**
@@ -52,11 +61,11 @@ export function gradeDecision(view: TableView, heroId: string, action: PlayerAct
   const hole = me.hole as Card[];
   const la = view.legal!;
   const toCall = la.callAmount;
-  if (view.street === 'preflop') return gradePreflop(preflopSpot(view, heroId), hole, action.type, toCall);
+  if (view.street === 'preflop') return gradePreflop(preflopSpot(view, heroId), hole, action.type, toCall, la.canRaise);
 
   const { equity: eq, reads } = rangeEquity(view, heroId, styles);
   const opps = reads.map((r) => r.p);
-  const potBefore = view.pot;
+  const potBefore = potForCall(view, heroId);
   const need = toCall > 0 ? toCall / (potBefore + toCall) : 0;
   // Draws can win more later (implied odds) on the flop and turn.
   const slack = view.street === 'river' ? 0 : 0.04;
@@ -97,7 +106,7 @@ export function gradeDecision(view: TableView, heroId: string, action: PlayerAct
     } else if (t === 'call') {
       if (eq < need2 - 0.08) { better = 'fold'; verdict = 'mistake'; title = 'Loose call'; detail = `${head} Calls like this lose chips over time; fold unless you have a strong read.`; }
       else if (eq < need2) { better = 'fold'; verdict = 'minor'; title = 'Slightly loose call'; detail = head; }
-      else if (eq > 0.66) { better = 'raise'; verdict = 'ok'; title = 'Fine, but raising was possible'; detail = `${head} You're well ahead of their range; raising gets more chips in while you're ahead.`; }
+      else if (eq > 0.66 && la.canRaise) { better = 'raise'; verdict = 'ok'; title = 'Fine, but raising was possible'; detail = `${head} You're well ahead of their range; raising gets more chips in while you're ahead.`; }
       else detail = `${head} Calling is right.`;
     } else {
       if (eq >= 0.58) detail = `Raising for value: about ${pct(eq)} against ${vsWhat}.`;

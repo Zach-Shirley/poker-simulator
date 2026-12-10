@@ -1,0 +1,131 @@
+/* Phones: one-column home card; table, coach and buttons on one screen, history below. */
+@media (max-width: 600px) {
+  .wide-only, kbd { display: none; }
+  .phone-only { display: inline; }
+  input, select { font-size: 16px; }
+
+  .setup { padding: 12px; place-items: start center; }
+  .setup-card { padding: 20px 16px; border-radius: 18px; min-width: 0; }
+  .setup h1 { font-size: 26px; }
+  .tag { margin-bottom: 14px; }
+  .mode-pick { gap: 8px; margin-bottom: 14px; }
+  .mode { padding: 10px 14px; }
+  .mode-pick { grid-template-columns: 1fr; }
+  .form-grid { gap: 10px; }
+  .form-grid input, .form-grid select { width: 100%; min-width: 0; }
+  .setup-actions > span { display: none; }
+  .setup-actions .btn { flex: 1 1 auto; }
+  .setup-actions .btn.primary { order: -1; flex-basis: 100%; padding: 14px; font-size: 17px; }
+
+  .game { height: auto; min-height: 100dvh; }
+  .topbar { flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; }
+  .brand { font-size: 0; }
+  .brand .suit-mark { font-size: 20px; }
+  .tb-actions { flex: 1; gap: 4px; justify-content: flex-end; }
+  .tb-actions .icon-btn { padding: 8px; font-size: 12px; }
+  .eye-btn span { display: none; }
+  .eye-group { padding-right: 4px; margin-right: 0; }
+  .tb-info { display: flex; order: 3; width: 100%; justify-content: center; gap: 12px; font-size: 11px; }
+  .tb-info .diff { display: none; }
+
+  .play { flex: none; min-height: calc(100dvh - 70px); padding: 4px 6px 8px; gap: 6px; }
+  .controls { gap: 6px; }
+  .side { height: 420px; }
+
+  .table-wrap { margin: 34px 0 46px; min-height: 300px; }
+  .rail { inset: 0 14px; padding: 10px; }
+  .felt { gap: 6px; }
+  .felt-logo { display: none; }
+  .board { gap: 4px; }
+  .card.lg, .card-slot { width: 42px; height: 60px; }
+  .card.lg .c-rank { font-size: 17px; top: 3px; left: 4px; }
+  .card.lg .c-suit { top: 20px; left: 4px; font-size: 13px; }
+  .card.lg .c-pip { font-size: 22px; }
+  .card.md { width: 31px; height: 44px; border-radius: 6px; }
+  .card.md .c-rank { font-size: 14px; top: 2px; left: 3px; }
+  .card.md .c-suit { display: none; }
+  .card.md .c-pip { font-size: 17px; right: 3px; bottom: 1px; }
+  .pot { padding: 3px 10px; font-size: 12.5px; }
+  .pot-sub { display: none; }
+  /* Out of the flow, so the board never shifts under the side seats. */
+  .pot-chips { position: absolute; top: calc(50% + 46px); }
+  .winner-banner { position: absolute; top: calc(50% + 50px); z-index: 6; width: 224px; }
+  .wb-row { flex-wrap: wrap; justify-content: center; gap: 4px 8px; padding: 6px 10px; font-size: 12.5px; text-align: center; }
+
+  .seat .hole { height: 44px; margin-bottom: -10px; }
+  .seat.hero .hole { height: 62px; gap: 3px; }
+  .seat.hero { z-index: 4; }
+  .plate { min-width: 82px; padding: 4px 6px 3px; border-radius: 10px; }
+  .seat.hero .plate { min-width: 104px; }
+  .plate-top { gap: 3px; }
+  .pname { font-size: 11.5px; max-width: 48px; }
+  .pos-badge { font-size: 9px; padding: 1px 3px; }
+  .pstack { font-size: 13px; margin-top: 0; }
+  .pstyle { display: block; font-size: 8.5px; margin-top: 0; white-space: nowrap; }
+  .hand-name { font-size: 10px; margin-top: 0; white-space: nowrap; }
+  .bubble { font-size: 8.5px; padding: 2px 6px; top: -9px; right: -5px; }
+  .dealer-btn { width: 18px; height: 18px; font-size: 10px; right: -9px; bottom: -4px; }
+  .win-amt { font-size: 14px; top: -20px; }
+  .seat-stack { left: 50%; bottom: -10px; }
+  .chipstack.xs { --chip: 8px; --step: 1.2px; }
+  .chipstack { --chip: 15px; --step: 2.4px; gap: 1px; }
+  .chipstack.md { --chip: 18px; --step: 2.6px; }
+  .chip-label { font-size: 10px; padding: 0 5px; }
+
+  .coach-strip { padding: 6px 10px; gap: 8px; align-items: center; min-height: 36px; }
+  .coach-label { padding-top: 0; }
+  .coach-strip .grade:not(.open) .grade-detail { display: none; }
+  .coach-strip .grade-title { font-size: 12.5px; }
+  .grade-where { display: none; }
+  .link-btn { padding: 4px 6px; }
+  .control-row { flex-direction: column; gap: 6px; min-height: 166px; }
+  .control-row > .action-bar, .control-row > .status-bar { flex: 1 0 auto; }
+  .hint { width: auto; flex-direction: row; align-items: center; justify-content: flex-start; padding: 4px 12px; gap: 12px; }
+  .hint-top { align-items: center; }
+  .hint-made { font-size: 12.5px; }
+  .hint-top b { font-size: 16px; }
+  .hint-meter { flex: 1; }
+  .hint-sub { display: none; }
+
+  .action-bar { padding: 8px 10px; gap: 8px; grid-template-areas: 'info' 'sizing' 'buttons'; }
+  .ab-info { font-size: 12px; }
+  .ab-buttons { flex-wrap: nowrap; gap: 6px; }
+  .ab-buttons .btn-wrap { flex: 1; min-width: 0; }
+  .ab-buttons .btn { width: 100%; padding: 13px 4px; font-size: 14px; white-space: nowrap; }
+  .ab-sizing { grid-template-columns: 1fr 84px; gap: 6px 10px; }
+  .chip-btn { padding: 8px 4px; }
+  .amt { padding: 5px 8px; }
+  .minmax { display: none; }
+  input[type='range'] { height: 28px; }
+  .status-bar { flex-wrap: wrap; align-content: center; gap: 8px; padding: 8px 10px; }
+  .status-bar > span:first-child { flex: 1 0 100%; text-align: center; }
+  .status-bar .btn { flex: 1 1 auto; padding: 11px 8px; font-size: 13px; }
+  .status-bar .btn.primary { flex-basis: 100%; }
+
+  .trainer-back, .modal-back { padding: 6px; }
+  .trainer, .modal { padding: 14px 12px; border-radius: 16px; }
+  .trainer-head { flex-wrap: wrap; gap: 8px; }
+  .trainer-head h2 { font-size: 18px; }
+  .set-row { flex-wrap: wrap; }
+  .seg button { padding: 8px 10px; }
+  .rp-table, .mr-table { height: 360px; }
+  .rp-table .table-wrap, .mr-table .table-wrap { flex: 1; margin: 34px 0 46px; }
+  .rp-log { max-height: 260px; }
+  .ds-seat { min-width: 0; flex: 1 0 28%; padding: 5px 4px; }
+  .drill-story { margin-bottom: 10px; }
+  .drill-main { gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .drill-buttons .btn { flex: 1; min-width: 0; padding: 14px 6px; }
+  .chart-hidden { display: none; }
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .range-grid { gap: 1px; }
+  .rg-cell { font-size: 8.5px; }
+}
+
+/* Small phones: trim until the buttons still fit on the first screen. */
+@media (max-width: 600px) and (max-height: 740px) {
+  .ab-info { display: none; }
+  .control-row { min-height: 140px; }
+  .table-wrap { margin: 30px 0 38px; min-height: 230px; }
+  .game .board .card.lg, .game .board .card-slot { width: 37px; height: 53px; }
+  .status-bar { gap: 5px; }
+}

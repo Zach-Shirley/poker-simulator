@@ -5,7 +5,9 @@ import { advise, gradePreflop, preflopSpot, RFI, range } from '../src/coach/pref
 import { band, combosFor, equityVsRanges, narrow, STYLE_MODELS, bucketOf, hasDraw } from '../src/coach/villain';
 import { gradeDecision } from '../src/coach/review';
 import { makeDrill } from '../src/coach/drill';
-import { viewFor } from '../src/engine/view';
+import { potForCall, viewFor } from '../src/engine/view';
+import { buildReplay } from '../src/coach/replay';
+import { buildRecord } from '../src/host/history';
 import { play, start } from './helpers';
 import { seededRandomInt } from '../src/engine/deck';
 import type { HandEvent } from '../src/engine/types';
@@ -208,5 +210,40 @@ describe('preflop drills', () => {
         }
       }
     }
+  });
+});
+
+describe('quality-pass regressions', () => {
+  it('a call is priced only against chips you can win', () => {
+    // Heads-up: p0 shoves 1000, p1 has 100 in total. Calling 90 plays for 110, not 1010.
+    let s = start([1000, 100], 0);
+    s = play(s, 'raise 1000');
+    const v = viewFor(s, 'p1');
+    expect(v.legal!.callAmount).toBe(90);
+    expect(v.pot).toBe(1010);
+    expect(potForCall(v, 'p1')).toBe(110);
+  });
+  it('does not mark you down for calling when raising is impossible', () => {
+    let s = start([1000, 100], 0, ['2c 3d', 'As Ad']);
+    s = play(s, 'raise 1000');
+    const v = viewFor(s, 'p1');
+    expect(v.legal!.canRaise).toBe(false);
+    expect(gradeDecision(v, 'p1', { type: 'call' }, {}).verdict).toBe('good');
+  });
+  it('a huge shove is not graded like a normal raise', () => {
+    let s = start([1000, 1000, 1000, 1000, 1000, 1000], 0);
+    s = play(s, 'raise 1000');
+    const sp = preflopSpot(viewFor(s, 'p4'), 'p4');
+    expect(advise(sp, '88').rec).toBe('fold');
+    expect(advise(sp, 'AA').rec).toBe('raise');
+  });
+  it('a replay starts at the blinds, so acting first is not spoiled', () => {
+    let s = start([1000, 1000, 1000, 1000], 0); // p3 acts first
+    const stacks = Object.fromEntries(s.players.map((p) => [p.id, p.stack + p.total]));
+    s = play(s, 'fold', 'fold', 'fold');
+    const rp = buildReplay(buildRecord(s, 'p3', stacks, 'cash', false), 'p3', false);
+    expect(rp.steps[0].heroDecision).toBeUndefined();
+    expect(rp.steps[0].nextIsHero).toBe(true);
+    expect(rp.steps[1].heroDecision).toBeDefined();
   });
 });

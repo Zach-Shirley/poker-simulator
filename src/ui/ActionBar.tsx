@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PlayerAction } from '../engine/types';
-import type { TableView } from '../engine/view';
+import { potForCall, type TableView } from '../engine/view';
 import { Term } from './Term';
 import { NumberField } from './NumberField';
 import { chips } from './format';
@@ -52,6 +52,8 @@ export function ActionBar({ view, onAct }: Props) {
       // Overlays (trainer, replayer, settings) own the keyboard while open.
       if (document.querySelector('.trainer-back, .modal-back')) return;
       const k = e.key.toLowerCase();
+      // A held key must not act again on your next turn.
+      if (e.repeat && !k.startsWith('arrow')) return;
       if (k === 'f' && la.canFold) onAct({ type: 'fold' });
       else if (k === 'c' || k === 'k' || k === ' ') { e.preventDefault(); callOrCheck(); }
       else if ((k === 'r' || k === 'b' || k === 'enter') && la.canRaise) raise(amount);
@@ -68,7 +70,7 @@ export function ActionBar({ view, onAct }: Props) {
   const callAllIn = la.canCall && la.callAmount >= la.stack;
   const raiseAllIn = amount >= la.maxRaiseTo;
   const raiseWord = la.raiseKind === 'bet' ? 'Bet' : 'Raise to';
-  const toCallPct = la.canCall ? Math.round((la.callAmount / (view.pot + la.callAmount)) * 100) : 0;
+  const toCallPct = la.canCall ? Math.round((la.callAmount / (potForCall(view, view.viewerId!) + la.callAmount)) * 100) : 0;
 
   return (
     <div className="action-bar">

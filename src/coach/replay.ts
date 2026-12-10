@@ -63,7 +63,7 @@ export function buildReplay(r: HandRecord, heroId: string, revealAll: boolean): 
   let currentBet = 0;
   const steps: ReplayStep[] = [];
   const lastPost = r.events.reduce((a, e, i) => (e.t === 'post' ? i : a), -1);
-  const isStepEnd = (i: number) => i >= lastPost && r.events[i].t !== 'post';
+  const isStepEnd = (i: number) => i >= lastPost;
 
   const snapshot = (i: number, complete: boolean): TableView => {
     const next = r.events[i + 1];

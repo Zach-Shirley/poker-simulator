@@ -119,6 +119,7 @@ export class LocalTable {
       this.buttonSeat = saved.buttonSeat;
       this.handNumber = saved.handNumber;
       this.tournamentHands = saved.tournamentHands;
+      if (this.settings.mode === 'cash' && this.players[0].stack === 0) this.status = 'need-rebuy';
     } else {
       this.seatPlayers();
       if (this.settings.mode === 'sng') this.stats = { ...this.stats, sngPlayed: this.stats.sngPlayed + 1 };
@@ -156,7 +157,8 @@ export class LocalTable {
   setPrefs(p: Partial<Preferences>) {
     this.prefs = { ...this.prefs, ...p };
     saveJSON(KEYS.prefs, this.prefs);
-    if (this.status === 'hand-over') this.scheduleAutoDeal();
+    // Other switches must not un-pause a hand being reviewed.
+    if (this.status === 'hand-over' && ('autoDeal' in p || 'speed' in p)) this.scheduleAutoDeal();
     this.publish();
   }
 

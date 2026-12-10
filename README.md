@@ -4,7 +4,7 @@ No-Limit Texas Hold'em in the browser against bots, with a built-in coach that g
 
 **Play:** https://poker-simulator-alpha.vercel.app
 
-**Status:** Playable and in active use (October 2026). The full game, coach, preflop trainer and hand replayer are done. The direction from here is a proper poker-learning app: lessons, postflop scenarios, smarter range-aware bots. Desktop browser is the target.
+**Status:** Playable and in active use (October 2026). The full game, coach, preflop trainer and hand replayer are done. The direction from here is a proper poker-learning app: lessons, postflop scenarios, smarter range-aware bots. Built for desktop browsers, and it fits phones too.
 
 ![The table at showdown, with the coach note and equity hint](docs/table.jpg)
 
@@ -81,7 +81,7 @@ Deployment: Vercel builds and deploys every push to `main` (Vite preset, output 
 
 ## Verification
 
-Automated: 94 vitest tests, all passing. They cover:
+Automated: 98 vitest tests, all passing. They cover:
 
 - **Deck**: uniformity (chi-square over card positions) and no duplicates.
 - **Evaluator**: every hand category, kicker edge cases, and agreement with a brute-force reference over 30,000 random hands.
@@ -120,7 +120,7 @@ Not tested:
 - The bots don't play from the same charts the coach teaches, so the coach's range estimates are a typical player's, adjusted for each bot's style.
 - No straddles, and no antes in the built-in modes; the engine supports antes.
 - If you refresh mid-hand, that hand is lost and the table resumes from the last finished hand.
-- Desktop is the target. The layout works on narrow screens but isn't tuned for phones.
+- Phone layout is checked in an emulated 375px browser, not on a real phone. Nine-seat tables are tight on small screens.
 
 ## Story
 
