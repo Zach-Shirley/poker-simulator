@@ -23,6 +23,42 @@ function drive(table: LocalTable, until: (s: Snapshot) => boolean, maxSteps = 20
 
 const totalChips = (s: Snapshot) => s.players.reduce((a, p) => a + p.stack, 0);
 
+describe('LocalTable resume', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('a refresh mid-hand resumes the same hand, cards and pot, and finishes it once', () => {
+    const settings = { ...DEFAULT_SETTINGS, seats: 6 };
+    const a = new LocalTable(settings);
+    a.setPrefs({ speed: 0.25, autoDeal: false });
+    a.begin();
+    // Stop on your turn after the flop.
+    const before = drive(a, (s) => !!s.view?.legal && s.view.board.length >= 3);
+    a.destroy();
+    const played = before.stats.handsPlayed;
+    const b = new LocalTable(settings, { resume: true });
+    const after = b.getSnapshot();
+    expect(after.status).toBe('playing');
+    expect(after.view).toEqual(before.view);
+    b.begin();
+    const hand = before.view!.handNumber;
+    const done = drive(b, (s) => s.status !== 'playing');
+    expect(done.view!.handNumber).toBe(hand);
+    expect(done.stats.handsPlayed).toBe(played + 1);
+    expect(done.lastRecord!.handNumber).toBe(hand);
+    expect(done.lastRecord!.players.reduce((t, p) => t + p.endStack - p.startStack, 0)).toBe(0);
+    b.destroy();
+    // Finished: the next resume deals a new hand rather than replaying this one.
+    const c = new LocalTable(settings, { resume: true });
+    expect(c.getSnapshot().status).not.toBe('playing');
+    c.destroy();
+  });
+});
+
 describe('LocalTable host', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

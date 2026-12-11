@@ -340,6 +340,7 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .hint-fair { position: absolute; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 255, 255, 0.45); }
 .hint-need { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 .hint-sub { line-height: 1.35; }
+.hint.over .hint-top b, .hint.over .hint-meter, .hint.over .hint-sub { visibility: hidden; }
 
 /* Side panel */
 .side {

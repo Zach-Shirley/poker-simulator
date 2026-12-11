@@ -61,6 +61,10 @@ interface SavedSession {
   buttonSeat: number;
   handNumber: number;
   tournamentHands: number;
+  /** The hand in progress, so a refresh or closed tab picks it up again. */
+  hand?: HandState | null;
+  startStacks?: Record<string, number>;
+  grades?: Grade[];
 }
 
 const KEYS = { stats: 'poker.stats.v1', history: 'poker.history.v1', prefs: 'poker.prefs.v1', session: 'poker.session.v1' };
@@ -119,7 +123,12 @@ export class LocalTable {
       this.buttonSeat = saved.buttonSeat;
       this.handNumber = saved.handNumber;
       this.tournamentHands = saved.tournamentHands;
-      if (this.settings.mode === 'cash' && this.players[0].stack === 0) this.status = 'need-rebuy';
+      if (saved.hand && saved.hand.phase !== undefined && saved.startStacks) {
+        this.hand = saved.hand;
+        this.startStacks = saved.startStacks;
+        this.grades = saved.grades ?? [];
+        this.status = 'playing';
+      } else if (this.settings.mode === 'cash' && this.players[0].stack === 0) this.status = 'need-rebuy';
     } else {
       this.seatPlayers();
       if (this.settings.mode === 'sng') this.stats = { ...this.stats, sngPlayed: this.stats.sngPlayed + 1 };
@@ -208,6 +217,12 @@ export class LocalTable {
     for (const fn of this.listeners) fn(this.snapshot);
   }
 
+  /** Start playing: pick up a saved hand where it stopped, or deal a new one. */
+  begin() {
+    if (this.status === 'playing') this.schedule(this.delay(600));
+    else this.nextHand();
+  }
+
   /** Deal the next hand. */
   nextHand() {
     if (this.status === 'playing' || this.status === 'need-rebuy' || this.status === 'sng-over') return;
@@ -233,6 +248,7 @@ export class LocalTable {
     this.lastRecord = null;
     this.grades = [];
     this.pending = [];
+    this.saveSession();
     this.publish();
     this.schedule(this.delay(600));
   }
@@ -245,6 +261,7 @@ export class LocalTable {
     const before = viewFor(this.hand, HERO_ID);
     this.hand = applyAction(this.hand, action);
     this.pending.push({ view: before, action });
+    this.saveSession();
     this.publish();
     this.schedule(this.delay(350));
     if (this.prefs.coach !== 'off') setTimeout(() => this.flushGrades(true), 0);
@@ -265,7 +282,10 @@ export class LocalTable {
         /* never let the coach break the game */
       }
     }
-    if (publish) this.publish();
+    if (publish) {
+      this.saveSession();
+      this.publish();
+    }
   }
 
   private schedule(ms: number) {
@@ -280,6 +300,7 @@ export class LocalTable {
     if (s.phase === 'complete') return this.finishHand();
     if (s.phase === 'between-streets') {
       this.hand = advanceStreet(s);
+      this.saveSession();
       this.publish();
       const pause = this.hand.runout ? 1300 : 750;
       return this.schedule(this.delay(this.hand.phase === 'complete' ? 900 : pause));
@@ -295,6 +316,7 @@ export class LocalTable {
     const action = decide({ view: viewFor(s, actor.id), personality: bot.personality ?? PERSONALITIES[4], difficulty: this.settings.difficulty });
     this.thinkingId = null;
     this.hand = applyAction(s, action);
+    this.saveSession();
     this.publish();
     this.schedule(this.delay(300));
   }
@@ -381,6 +403,7 @@ export class LocalTable {
     const data: SavedSession = {
       settings: this.settings, players: this.players, buttonSeat: this.buttonSeat,
       handNumber: this.handNumber, tournamentHands: this.tournamentHands,
+      ...(this.status === 'playing' ? { hand: this.hand, startStacks: this.startStacks, grades: this.grades } : {}),
     };
     saveJSON(KEYS.session, data);
   }

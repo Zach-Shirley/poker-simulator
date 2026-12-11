@@ -28,7 +28,7 @@
   .tb-info { display: flex; order: 3; width: 100%; justify-content: center; gap: 12px; font-size: 11px; }
   .tb-info .diff { display: none; }
 
-  .play { flex: none; min-height: calc(100dvh - 70px); padding: 4px 6px 8px; gap: 6px; }
+  .play { overflow-x: clip; flex: none; min-height: calc(100dvh - 70px); padding: 4px 6px 8px; gap: 6px; }
   .controls { gap: 6px; }
   .side { height: 420px; }
 

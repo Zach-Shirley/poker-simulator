@@ -81,7 +81,7 @@ Deployment: Vercel builds and deploys every push to `main` (Vite preset, output 
 
 ## Verification
 
-Automated: 98 vitest tests, all passing. They cover:
+Automated: 99 vitest tests, all passing. They cover:
 
 - **Deck**: uniformity (chi-square over card positions) and no duplicates.
 - **Evaluator**: every hand category, kicker edge cases, and agreement with a brute-force reference over 30,000 random hands.
@@ -91,7 +91,7 @@ Automated: 98 vitest tests, all passing. They cover:
 - **Chips**: every amount splits into the fewest casino chips and adds up exactly.
 - **Equity**: the hint and the coach share one seeded calculation, so the same spot always gives the same number.
 - **Coach**: range notation, chart consistency (tighter positions are subsets of looser ones), spot detection, preflop grading, range narrowing, equity against ranges, and drill generation.
-- **Host**: button movement, sit-and-go completion with unique finishing places, and heads-up.
+- **Host**: resuming a half-played hand after a refresh, button movement, sit-and-go completion with unique finishing places, and heads-up.
 
 The rules engine is the most heavily tested part, because a poker game is only worth playing if the rules are exactly right.
 
@@ -119,7 +119,7 @@ Not tested:
 - The coach is a teaching model, not a solver. Preflop charts are simplified 100-big-blind charts, and short stacks (15 BB or less) use simple shove-or-fold ranges. Opponent ranges come from rules of thumb, so postflop grades are good guidance with real uncertainty, especially in multi-way pots.
 - The bots don't play from the same charts the coach teaches, so the coach's range estimates are a typical player's, adjusted for each bot's style.
 - No straddles, and no antes in the built-in modes; the engine supports antes.
-- If you refresh mid-hand, that hand is lost and the table resumes from the last finished hand.
+- A table in progress is saved after every action, hand included; there's one saved table at a time.
 - Phone layout is checked in an emulated 375px browser, not on a real phone. Nine-seat tables are tight on small screens.
 
 ## Story

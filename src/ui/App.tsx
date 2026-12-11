@@ -37,7 +37,7 @@ export function App() {
     saveJSON(SETTINGS_KEY, settings);
     const t = new LocalTable(settings, { resume });
     setTable(t);
-    t.nextHand();
+    t.begin();
   };
 
   return (
@@ -325,7 +325,8 @@ function HintPanel({ snap }: { snap: Snapshot }) {
   // A "fair share" line: with N opponents an average hand wins 1/(N+1) of the time.
   const fair = 1 / (opponents + 1);
   return (
-    <div className="hint">
+    // Once the hand is decided the odds mean nothing; keep only the hand name.
+    <div className={`hint ${view.phase === 'complete' ? 'over' : ''}`}>
       <div className="hint-top">
         <span className="hint-made">{made ?? classLabel(hole)}</span>
         <b className={eq.range >= fair ? 'good' : 'bad'}>{pct}%</b>
